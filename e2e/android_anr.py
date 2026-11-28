@@ -1,4 +1,4 @@
-"""Dismiss a Pixel Launcher ANR found in a failed Maestro run."""
+"""Dismiss a Pixel Launcher or System UI ANR found in a failed Maestro run."""
 
 import json
 import os
@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import time
+import uuid
 import xml.etree.ElementTree as ET
 
 
@@ -14,7 +15,9 @@ PANEL_ID = "android:id/parentPanel"
 TITLE_ID = "android:id/alertTitle"
 CLOSE_ID = "android:id/aerr_close"
 WAIT_ID = "android:id/aerr_wait"
-PIXEL_LAUNCHER = re.compile(r"^「?Pixel (?:Launcher|ランチャー)(?:$|[\s」はが])")
+RECOVERABLE_APP = re.compile(
+    r"^「?(?:Pixel (?:Launcher|ランチャー)|System UI|システム UI)(?:$|[\s」はが])"
+)
 BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 
 
@@ -27,7 +30,7 @@ def maestro_nodes(node):
 def find_anr(attributes):
     by_id = {node.get("resource-id"): node for node in attributes}
     title = by_id.get(TITLE_ID, {}).get("text", "")
-    if PIXEL_LAUNCHER.match(title) and WAIT_ID in by_id:
+    if RECOVERABLE_APP.match(title) and WAIT_ID in by_id:
         return by_id
     return None
 
@@ -50,17 +53,25 @@ def has_saved_anr(directory, started):
 
 
 def live_anr(adb, timeout):
-    remote_path = "/data/local/tmp/maestro-anr-window.xml"
-    subprocess.run(
-        [*adb, "shell", "uiautomator", "dump", remote_path],
-        stdout=subprocess.DEVNULL,
-        check=True,
-        timeout=timeout,
-    )
-    dump = subprocess.check_output(
-        [*adb, "exec-out", "cat", remote_path],
-        timeout=timeout,
-    )
+    remote_path = f"/data/local/tmp/maestro-anr-{uuid.uuid4().hex}.xml"
+    try:
+        subprocess.run(
+            [*adb, "shell", "uiautomator", "dump", remote_path],
+            stdout=subprocess.DEVNULL,
+            check=True,
+            timeout=timeout,
+        )
+        dump = subprocess.check_output([*adb, "exec-out", "cat", remote_path], timeout=2)
+    finally:
+        try:
+            subprocess.run(
+                [*adb, "shell", "rm", "-f", remote_path],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=2,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass  # A later dump uses a different path even if cleanup fails.
     root = ET.fromstring(dump)
     if root.tag != "hierarchy":
         raise ValueError("ADB did not return a UI hierarchy")
@@ -91,11 +102,17 @@ def dismiss_anr():
         check=True,
         timeout=10,
     )
-    for _ in range(3):
-        if live_anr(adb, timeout=5) is None:
+    # UI Automator can spend up to 10 seconds waiting for the UI to become idle.
+    for attempt in range(3):
+        if attempt:
+            time.sleep(0.5)
+        try:
+            remaining_dialog = live_anr(adb, timeout=12)
+        except subprocess.TimeoutExpired:
+            continue
+        if remaining_dialog is None:
             return
-        time.sleep(0.5)
-    raise ValueError("Pixel Launcher ANR remained visible after tapping Close app")
+    raise ValueError("Could not confirm Android ANR recovery after tapping Close app")
 
 
 def main():
@@ -104,7 +121,7 @@ def main():
     try:
         dismiss_anr()
     except (OSError, subprocess.SubprocessError, ET.ParseError, ValueError) as error:
-        print(f"Could not dismiss the Pixel Launcher ANR: {error}", file=sys.stderr)
+        print(f"Could not dismiss the Android ANR: {error}", file=sys.stderr)
         return 1
     return 0
 

@@ -35,7 +35,7 @@ elif python3 e2e/android_anr.py detect "$output/android/screen-hierarchy" "$star
     mv "$archive/$flow" "$output"
     exit "$status"
   fi
-  echo 'Pixel Launcher ANR detected; retrying the Maestro flow once.'
+  echo 'Pixel Launcher or System UI ANR detected; retrying the Maestro flow once.'
 else
   exit "$status"
 fi

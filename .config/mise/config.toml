@@ -32,7 +32,8 @@ description = "Run Android Maestro flows. Set E2E_FLOW=settings, wikipedia or un
 run = '''
 set -eu
 cd "${GITHUB_WORKSPACE:-.}"
-if [ -f local/android.env ]; then set -a; . local/android.env; set +a; fi
+. e2e/android_env.sh
+load_android_env local/android.env
 e2e_locale="${E2E_LOCALE:-ja}"
 case "$e2e_locale" in en|ja) ;; *) echo "E2E_LOCALE must be one of: en, ja" >&2; exit 1 ;; esac
 set -- --platform android
