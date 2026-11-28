@@ -17,10 +17,14 @@ SCRIPTS = Path(__file__).resolve().parent
 class AndroidRetryTest(unittest.TestCase):
     @contextmanager
     def exercise(self, title="", *, device_info=False, retry_status=0, tap_status=0,
-                 live_window="dismissible", stale_artifacts=False, invalid_json=False):
+                 live_window="dismissible", stale_artifacts=False, invalid_json=False,
+                 android_config=None):
         with tempfile.TemporaryDirectory() as temp:
             workspace = Path(temp)
             (workspace / "e2e").symlink_to(SCRIPTS)
+            if android_config is not None:
+                (workspace / "local").mkdir()
+                (workspace / "local/android.env").write_text(android_config)
             output = workspace / "artifacts/maestro/android/unicode"
             attributes = [
                 {"resource-id": "android:id/alertTitle", "text": title},
@@ -64,18 +68,26 @@ echo retry > "$output/maestro.log"
 exit "$RETRY_STATUS"
 """,
                 "adb": """#!/usr/bin/env bash
+set -eu
 printf '%s\n' "$*" >> adb-calls
-if [[ $3 == exec-out ]]; then
+remote_path=/data/local/tmp/maestro-anr-window.xml
+if [[ $# == 6 && $3 == shell && $4 == uiautomator && $5 == dump && $6 == "$remote_path" ]]; then
+  touch window-dumped
+elif [[ $# == 5 && $3 == exec-out && $4 == cat && $5 == "$remote_path" ]]; then
+  [[ -f window-dumped ]] || exit 2
+  rm window-dumped
   case "$LIVE_WINDOW" in
     gone) echo '<hierarchy/>' ;;
     invalid) echo '<hierarchy' ;;
     *) cat window.xml ;;
   esac
-else
+elif [[ $# == 7 && $3 == shell && $4 == input && $5 == tap ]]; then
   if [[ $TAP_STATUS == 0 && $LIVE_WINDOW == dismissible ]]; then
     echo '<hierarchy/>' > window.xml
   fi
   exit "$TAP_STATUS"
+else
+  exit 2
 fi
 """,
                 "sleep": "#!/usr/bin/env bash\nexit 0\n",
@@ -127,6 +139,23 @@ fi
                     self.assertEqual(result.returncode, 7, result.stderr)
                     self.assertEqual((workspace / "calls").read_text(), "run\n")
                     self.assertFalse((workspace / "adb-calls").exists())
+
+    def test_android_config_sets_serial(self):
+        with self.exercise(
+            "Pixel Launcher isn't responding", android_config="ANDROID_EMULATOR_SERIAL=emulator-5558"
+        ) as (workspace, _, result):
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("-s emulator-5558 shell input tap", (workspace / "adb-calls").read_text())
+
+    def test_android_config_rejects_shell_commands(self):
+        with self.exercise(
+            "Pixel Launcher isn't responding", android_config="touch unexpected-file\n"
+        ) as (workspace, output, result):
+            self.assertEqual(result.returncode, 7, result.stderr)
+            self.assertIn("Invalid Android setting", result.stderr)
+            self.assertFalse((workspace / "unexpected-file").exists())
+            self.assertFalse((workspace / "adb-calls").exists())
+            self.assertEqual((output / "maestro.log").read_text(), "first\n")
 
     def test_failed_dismissal_keeps_first_result(self):
         with self.exercise("Pixel Launcher isn't responding", tap_status=1) as (workspace, output, result):
@@ -187,7 +216,7 @@ fi
             patch.object(android_anr.sys, "argv", ["android_anr.py", "dismiss"]),
             patch.object(android_anr.sys, "stderr", new_callable=StringIO),
             patch.object(
-                android_anr.subprocess, "check_output",
+                android_anr.subprocess, "run",
                 side_effect=subprocess.TimeoutExpired("adb", 20),
             ),
         ):

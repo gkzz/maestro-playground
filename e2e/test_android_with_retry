@@ -28,12 +28,9 @@ elif python3 e2e/android_anr.py detect "$output/android/screen-hierarchy" "$star
   archive="$(mktemp -d "${output}-first-attempt.XXXXXX")"
   mv "$output" "$archive/"
   if ! (
-    if [[ -f local/android.env ]]; then
-      set -a
-      source local/android.env
-      set +a
-    fi
-    python3 e2e/android_anr.py dismiss
+    . e2e/android_env.sh &&
+      load_android_env local/android.env &&
+      python3 e2e/android_anr.py dismiss
   ); then
     mv "$archive/$flow" "$output"
     exit "$status"

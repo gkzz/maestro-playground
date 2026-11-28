@@ -51,8 +51,14 @@ def has_saved_anr(directory, started):
 
 def live_anr(adb, timeout):
     remote_path = "/data/local/tmp/maestro-anr-window.xml"
+    subprocess.run(
+        [*adb, "shell", "uiautomator", "dump", remote_path],
+        stdout=subprocess.DEVNULL,
+        check=True,
+        timeout=timeout,
+    )
     dump = subprocess.check_output(
-        [*adb, "exec-out", f"uiautomator dump {remote_path} >/dev/null && cat {remote_path}"],
+        [*adb, "exec-out", "cat", remote_path],
         timeout=timeout,
     )
     root = ET.fromstring(dump)
