@@ -23,7 +23,7 @@ fi
 if [[ "$log" -nt "$started" ]] && grep -Fq "Device server died during 'deviceInfo'" "$log"; then
   mv -f "$log" "${log%.log}-first-attempt.log"
   echo 'Maestro lost the Android device server during deviceInfo; retrying once.'
-elif python3 e2e/android_anr.py detect "$output/android/screen-hierarchy" "$started"; then
+elif python3 e2e/android_anr.py detect "$output/android" "$started"; then
   # Keep the primary artifact layout for consumers of the retry result.
   archive="$(mktemp -d "${output}-first-attempt.XXXXXX")"
   mv "$output" "$archive/"
@@ -35,7 +35,7 @@ elif python3 e2e/android_anr.py detect "$output/android/screen-hierarchy" "$star
     mv "$archive/$flow" "$output"
     exit "$status"
   fi
-  echo 'Pixel Launcher or System UI ANR detected; retrying the Maestro flow once.'
+  echo '[android-anr] Retrying the Maestro flow once.'
 else
   exit "$status"
 fi

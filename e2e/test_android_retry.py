@@ -21,7 +21,7 @@ SCRIPTS = Path(__file__).resolve().parent
 @contextmanager
 def exercise(title="", *, device_info=False, retry_status=0, tap_status=0,
              live_window="dismissible", stale_artifacts=False, invalid_json=False,
-             android_config=None):
+             android_config=None, screenshot_failed=False):
     with tempfile.TemporaryDirectory() as temp:
         workspace = Path(temp)
         (workspace / "e2e").symlink_to(SCRIPTS)
@@ -29,6 +29,11 @@ def exercise(title="", *, device_info=False, retry_status=0, tap_status=0,
             (workspace / "local").mkdir()
             (workspace / "local/android.env").write_text(android_config)
         output = workspace / "artifacts/maestro/android/unicode"
+        if screenshot_failed:
+            (workspace / "commands.json").write_text(json.dumps([{
+                "command": {"assertScreenshotCommand": {}},
+                "metadata": {"status": "FAILED"},
+            }]))
         attributes = [
             {"resource-id": "android:id/alertTitle", "text": title},
             {"resource-id": "android:id/aerr_close", "bounds": "[10,20][50,60]", "enabled": "true"},
@@ -59,7 +64,7 @@ def exercise(title="", *, device_info=False, retry_status=0, tap_status=0,
             "maestro": """#!/usr/bin/env bash
 printf '%s\\n' "$ANDROID_EMULATOR_SERIAL" >> maestro-serials
 """,
-                "mise": """#!/usr/bin/env bash
+            "mise": """#!/usr/bin/env bash
 set -eu
 """ + f'sh -c {shlex.quote(android_task)}\n' + """
 output=artifacts/maestro/android/unicode
@@ -69,6 +74,9 @@ if [[ $(wc -l < calls) == 1 ]]; then
   if [[ $STALE_ARTIFACTS == False ]]; then
     cp hierarchy.json "$output/android/screen-hierarchy/step-failed.json"
   fi
+  if [[ -f commands.json ]]; then
+    cp commands.json "$output/android/commands.json"
+  fi
   touch "$output/android/screenshots/step-failed.png"
   printf '%s\n' "$FIRST_LOG" >> "$output/maestro.log"
   exit 7
@@ -76,7 +84,7 @@ fi
 echo retry > "$output/maestro.log"
 exit "$RETRY_STATUS"
 """,
-                "adb": """#!/usr/bin/env bash
+            "adb": """#!/usr/bin/env bash
 set -eu
 printf '%s\n' "$*" >> adb-calls
 if [[ $# == 6 && $3 == shell && $4 == uiautomator && $5 == dump ]]; then
@@ -88,7 +96,7 @@ if [[ $# == 6 && $3 == shell && $4 == uiautomator && $5 == dump ]]; then
 elif [[ $# == 5 && $3 == exec-out && $4 == cat ]]; then
   [[ -f ${5##*/} ]] || exit 2
   case "$LIVE_WINDOW" in
-    gone) echo '<hierarchy/>' ;;
+    gone) echo '<hierarchy><node package="com.example.example"/></hierarchy>' ;;
     invalid) echo '<hierarchy' ;;
     *) cat window.xml ;;
   esac
@@ -96,6 +104,8 @@ elif [[ $# == 6 && $3 == shell && $4 == rm && $5 == -f ]]; then
   rm -f "${6##*/}"
 elif [[ $# == 7 && $3 == shell && $4 == input && $5 == tap ]]; then
   if [[ $TAP_STATUS == 0 && $LIVE_WINDOW == dismissible ]]; then
+    echo '<hierarchy><node package="com.example.example"/></hierarchy>' > window.xml
+  elif [[ $TAP_STATUS == 0 && $LIVE_WINDOW == empty-after-tap ]]; then
     echo '<hierarchy/>' > window.xml
   fi
   exit "$TAP_STATUS"
@@ -103,7 +113,7 @@ else
   exit 2
 fi
 """,
-                "sleep": "#!/usr/bin/env bash\nexit 0\n",
+            "sleep": "#!/usr/bin/env bash\nexit 0\n",
         }
         for name, script in scripts.items():
             path = workspace / name
@@ -134,6 +144,25 @@ fi
 
 class AndroidFlowRetryTest(unittest.TestCase):
     """Verify when the runner retries and which artifacts and status it keeps."""
+
+    def test_failed_screenshot_assertion_takes_precedence_over_saved_anr(self):
+        with exercise("System UI isn't responding", screenshot_failed=True) as (
+            workspace, output, result
+        ):
+            self.assertEqual(result.returncode, 7, result.stderr)
+            self.assertIn("Screenshot assertion failed", result.stdout)
+            self.assertFalse((workspace / "adb-calls").exists())
+            self.assertEqual((output / "maestro.log").read_text(), "first\n")
+
+    def test_unexpected_saved_hierarchy_shapes_are_ignored(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "hierarchy.json"
+            for document in (None, [], {"attributes": [], "children": 42},
+                             {"attributes": {"resource-id": android_anr.PANEL_ID},
+                              "children": [None, {"attributes": []}]}):
+                with self.subTest(document=document):
+                    path.write_text(json.dumps(document))
+                    self.assertFalse(android_anr.has_saved_anr(path.parent, 0))
 
     def test_anr_archives_first_attempt_and_returns_retry_status(self):
         for title in (
@@ -194,6 +223,15 @@ class AndroidFlowRetryTest(unittest.TestCase):
 
 class AndroidAnrRecoveryTest(unittest.TestCase):
     """Verify ADB dialog dismissal and recovery confirmation."""
+
+    def test_empty_hierarchy_after_tap_does_not_confirm_recovery(self):
+        with exercise("System UI isn't responding", live_window="empty-after-tap") as (
+            workspace, output, result
+        ):
+            self.assertEqual(result.returncode, 7, result.stderr)
+            self.assertIn("Verification 3/3: ADB did not return a usable UI hierarchy", result.stdout)
+            self.assertEqual((workspace / "calls").read_text(), "run\n")
+            self.assertEqual((output / "maestro.log").read_text(), "first\n")
 
     def test_launcher_anr_retries_after_dialog_is_gone(self):
         for live_window in ("dismissible", "gone"):
