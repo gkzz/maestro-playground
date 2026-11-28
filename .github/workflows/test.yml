@@ -21,3 +21,5 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - name: Test screenshot report
         run: python3 -m unittest discover -s e2e/screenshot_report/tests -t . -p 'test_screenshot_report.py'
+      - name: Test Android retry
+        run: python3 -m unittest e2e.test_android_retry

@@ -152,6 +152,15 @@ jobs:
           path: artifacts/maestro/android/${{ matrix.flow }}
           retention-days: 1
 
+      - name: Upload first-attempt Maestro artifacts
+        uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: first-attempt-maestro-android-${{ matrix.flow }}${{ github.event_name != 'workflow_dispatch' && format('-{0}-{1}', matrix.os_version, matrix.locale) || '' }}
+          path: artifacts/maestro/android/${{ matrix.flow }}-first-attempt.*/
+          if-no-files-found: ignore
+          retention-days: 1
+
   test-ios:
     name: iOS / ${{ matrix.flow }} / ${{ matrix.os_version }} / ${{ matrix.locale }}
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'ios' }}
