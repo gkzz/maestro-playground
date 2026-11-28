@@ -140,7 +140,9 @@ flowchart TB
 
 `Test` は対象ファイルを変更した PR、`main` への push、手動実行で起動します。
 
-PR の `E2E` は Android / iOS の `unicode` を各1本実行し、スクリーンショットレポートは両 OS を集計します。手動実行では `platform` で `all` / `android` / `ios` を選び、選択したプラットフォームで Settings / Wikipedia / Unicode の3フローを実行します。ロケールは PR では `ja`、手動実行では `locale` 入力（既定値 `ja`）です。
+PR の `E2E` は Android 17 と iOS 27 で、`ja` と `en` の `unicode` フローを実行します。週次実行では Android 16 / 17 と iOS 26 / 27 を対象に、各 OS バージョンで両ロケールの `unicode` フローを実行します。
+
+手動実行では `platform` で `all` / `android` / `ios` を選び、`android_configuration` と `ios_configuration` で各プラットフォームの OS バージョンとロケールを指定します。選択したプラットフォームで `settings`、`wikipedia`、`unicode` の3フローを実行します。
 
 ### Runtime Setup in CI
 
