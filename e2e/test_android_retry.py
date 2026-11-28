@@ -1,19 +1,23 @@
 from contextlib import contextmanager
+from io import StringIO
 import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
+from e2e import android_anr
 
 SCRIPTS = Path(__file__).resolve().parent
 
 
 class AndroidRetryTest(unittest.TestCase):
     @contextmanager
-    def exercise(self, title="", *, device_info=False, retry_status=0, tap_status=0):
+    def exercise(self, title="", *, device_info=False, retry_status=0, tap_status=0,
+                 live_window="dismissible", stale_artifacts=False, invalid_json=False):
         with tempfile.TemporaryDirectory() as temp:
             workspace = Path(temp)
             (workspace / "e2e").symlink_to(SCRIPTS)
@@ -28,6 +32,15 @@ class AndroidRetryTest(unittest.TestCase):
                 "attributes": panel,
                 "children": [{"attributes": node} for node in attributes],
             }))
+            if invalid_json:
+                (workspace / "hierarchy.json").write_text("{")
+            if stale_artifacts:
+                hierarchy = output / "android/screen-hierarchy"
+                hierarchy.mkdir(parents=True)
+                stale = hierarchy / "old-failure.json"
+                stale.write_text((workspace / "hierarchy.json").read_text())
+                os.utime(stale, (1, 1))
+                (output / "maestro.log").write_text("Device server died during 'deviceInfo'\n")
             root = ET.Element("hierarchy")
             window = ET.SubElement(root, "node", panel)
             for node in attributes:
@@ -40,9 +53,11 @@ output=artifacts/maestro/android/unicode
 mkdir -p "$output/android/"{screen-hierarchy,screenshots}
 echo run >> calls
 if [[ $(wc -l < calls) == 1 ]]; then
-  cp hierarchy.json "$output/android/screen-hierarchy/step-failed.json"
+  if [[ $STALE_ARTIFACTS == False ]]; then
+    cp hierarchy.json "$output/android/screen-hierarchy/step-failed.json"
+  fi
   touch "$output/android/screenshots/step-failed.png"
-  printf '%s\n' "$FIRST_LOG" > "$output/maestro.log"
+  printf '%s\n' "$FIRST_LOG" >> "$output/maestro.log"
   exit 7
 fi
 echo retry > "$output/maestro.log"
@@ -50,7 +65,18 @@ exit "$RETRY_STATUS"
 """,
                 "adb": """#!/usr/bin/env bash
 printf '%s\n' "$*" >> adb-calls
-if [[ $3 == exec-out ]]; then cat window.xml; else exit "$TAP_STATUS"; fi
+if [[ $3 == exec-out ]]; then
+  case "$LIVE_WINDOW" in
+    gone) echo '<hierarchy/>' ;;
+    invalid) echo '<hierarchy' ;;
+    *) cat window.xml ;;
+  esac
+else
+  if [[ $TAP_STATUS == 0 && $LIVE_WINDOW == dismissible ]]; then
+    echo '<hierarchy/>' > window.xml
+  fi
+  exit "$TAP_STATUS"
+fi
 """,
                 "sleep": "#!/usr/bin/env bash\nexit 0\n",
             }
@@ -70,6 +96,8 @@ if [[ $3 == exec-out ]]; then cat window.xml; else exit "$TAP_STATUS"; fi
                     "FIRST_LOG": "Device server died during 'deviceInfo'" if device_info else "first",
                     "RETRY_STATUS": str(retry_status),
                     "TAP_STATUS": str(tap_status),
+                    "LIVE_WINDOW": live_window,
+                    "STALE_ARTIFACTS": str(stale_artifacts),
                 },
                 capture_output=True,
                 text=True,
@@ -112,3 +140,55 @@ if [[ $3 == exec-out ]]; then cat window.xml; else exit "$TAP_STATUS"; fi
             self.assertEqual((workspace / "calls").read_text().splitlines(), ["run", "run"])
             self.assertIn("deviceInfo", (output / "maestro-first-attempt.log").read_text())
             self.assertFalse((workspace / "adb-calls").exists())
+
+    def test_launcher_anr_retries_after_dialog_is_gone(self):
+        for live_window in ("dismissible", "gone"):
+            with self.subTest(live_window=live_window):
+                with self.exercise("Pixel Launcher isn't responding", live_window=live_window) as (
+                    workspace, _, result
+                ):
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual((workspace / "calls").read_text().splitlines(), ["run", "run"])
+                    calls = (workspace / "adb-calls").read_text()
+                    self.assertEqual("shell input tap" in calls, live_window == "dismissible")
+                    self.assertEqual(calls.count("exec-out"), 2 if live_window == "dismissible" else 1)
+
+    def test_dialog_remaining_after_tap_preserves_first_result(self):
+        with self.exercise("Pixel Launcher isn't responding", live_window="stuck") as (
+            workspace, output, result
+        ):
+            self.assertEqual(result.returncode, 7, result.stderr)
+            self.assertEqual((workspace / "calls").read_text(), "run\n")
+            self.assertEqual((output / "maestro.log").read_text(), "first\n")
+            self.assertEqual((workspace / "adb-calls").read_text().count("exec-out"), 4)
+
+    def test_previous_run_artifacts_do_not_trigger_retry(self):
+        with self.exercise("Pixel Launcher isn't responding", stale_artifacts=True) as (
+            workspace, output, result
+        ):
+            self.assertEqual(result.returncode, 7, result.stderr)
+            self.assertEqual((workspace / "calls").read_text(), "run\n")
+            self.assertEqual((output / "maestro.log").read_text(), "first\n")
+            self.assertIn("deviceInfo", (output / "maestro-previous-run.log").read_text())
+            self.assertFalse((workspace / "adb-calls").exists())
+
+    def test_invalid_hierarchies_preserve_first_result(self):
+        for invalid_json in (True, False):
+            with self.subTest(invalid_json=invalid_json):
+                with self.exercise(
+                    "Pixel Launcher isn't responding", invalid_json=invalid_json, live_window="invalid"
+                ) as (workspace, output, result):
+                    self.assertEqual(result.returncode, 7, result.stderr)
+                    self.assertEqual((workspace / "calls").read_text(), "run\n")
+                    self.assertEqual((output / "maestro.log").read_text(), "first\n")
+
+    def test_adb_timeout_reports_dismissal_failure(self):
+        with (
+            patch.object(android_anr.sys, "argv", ["android_anr.py", "dismiss"]),
+            patch.object(android_anr.sys, "stderr", new_callable=StringIO),
+            patch.object(
+                android_anr.subprocess, "check_output",
+                side_effect=subprocess.TimeoutExpired("adb", 20),
+            ),
+        ):
+            self.assertEqual(android_anr.main(), 1)

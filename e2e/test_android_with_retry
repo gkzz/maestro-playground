@@ -8,6 +8,11 @@ log="$output/maestro.log"
 started="$(mktemp)"
 trap 'rm -f "$started"' EXIT
 
+# Start with a fresh log because Maestro can append to an existing file.
+if [[ -f "$log" ]]; then
+  mv -f "$log" "${log%.log}-previous-run.log"
+fi
+
 status=0
 mise run maestro:test-android || status=$?
 if (( status == 0 )); then
@@ -16,7 +21,7 @@ fi
 
 # A lost device server before the flow starts is transient.
 if [[ "$log" -nt "$started" ]] && grep -Fq "Device server died during 'deviceInfo'" "$log"; then
-  cp "$log" "${log%.log}-first-attempt.log"
+  mv -f "$log" "${log%.log}-first-attempt.log"
   echo 'Maestro lost the Android device server during deviceInfo; retrying once.'
 elif python3 e2e/android_anr.py detect "$output/android/screen-hierarchy" "$started"; then
   # Keep the primary artifact layout for consumers of the retry result.
