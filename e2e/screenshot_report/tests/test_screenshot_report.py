@@ -1,3 +1,5 @@
+"""Test screenshot artifacts and reporting for Android and iOS."""
+
 import os
 import subprocess
 import tomllib
@@ -14,14 +16,15 @@ from e2e.screenshot_report.github_api import GitHubApi
 from e2e.screenshot_report.cli import main
 
 
-class ScreenshotReportTest(unittest.TestCase):
-    """Verify report generation, CLI failure handling, and image cleanup."""
+def baseline(artifact, platform, present=True):
+    stem = f'{platform}-unicode-field-ja'
+    (artifact / f'{stem}-baseline-state.txt').write_text('present' if present else 'absent')
+    if present:
+        (artifact / f'{stem}-baseline.png').write_bytes(b'baseline')
 
-    def baseline(self, artifact, platform, present=True):
-        stem = f'{platform}-unicode-field-ja'
-        (artifact / f'{stem}-baseline-state.txt').write_text('present' if present else 'absent')
-        if present:
-            (artifact / f'{stem}-baseline.png').write_bytes(b'baseline')
+
+class ScreenshotBaselineSnapshotTest(unittest.TestCase):
+    """Verify that Maestro tasks snapshot the chosen baseline."""
 
     def test_e2e_tasks_use_the_artifact_baseline_snapshot(self):
         config = tomllib.loads(Path('.config/mise/config.toml').read_text())
@@ -46,6 +49,8 @@ class ScreenshotReportTest(unittest.TestCase):
                         other_locale = 'en' if locale == 'ja' else 'ja'
                         baselines = root / 'e2e/baselines'
                         baselines.mkdir(parents=True)
+                        if platform == 'android':
+                            (root / 'e2e/android_env.sh').symlink_to(Path('e2e/android_env.sh').resolve())
                         (baselines / f'{baseline_platform}-unicode-field-{other_locale}.png').write_bytes(
                             b'other locale baseline',
                         )
@@ -94,6 +99,10 @@ class ScreenshotReportTest(unittest.TestCase):
                         self.assertEqual(result.returncode, 1)
                         self.assertIn(f'{version_var} must be one of:', result.stderr)
 
+
+class ScreenshotReportOutputTest(unittest.TestCase):
+    """Verify artifact discovery, report output, and CLI failure handling."""
+
     def test_missing_target_capture_fails_cli_after_summary(self):
         for platform in ('android', 'ios', 'all'):
             with self.subTest(platform=platform), tempfile.TemporaryDirectory() as directory:
@@ -110,41 +119,6 @@ class ScreenshotReportTest(unittest.TestCase):
                 if platform == 'android':
                     self.assertNotIn('### ios', summary)
 
-    def test_artifact_baseline_update_and_deletion(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            downloads = root / 'downloads'
-            downloads.mkdir()
-            (downloads / 'android-unicode-field-ja.png').write_bytes(b'current')
-            # A checkout baseline must never affect the report.
-            (root / 'baselines').mkdir()
-            (root / 'baselines' / 'android-unicode-field-ja.png').write_bytes(b'old')
-            self.baseline(downloads, 'android')
-            (downloads / 'commands.json').write_text(json.dumps([{
-                'command': {'assertScreenshotCommand': {}},
-                'metadata': {'status': 'COMPLETED'}}]))
-            builder = ScreenshotReport(downloads, root / 'report', 'ja', ('android',))
-            builder.build()
-            self.assertEqual(builder.unavailable, [])
-            self.assertEqual((root / 'report' / 'android-unicode-field-ja-baseline.png').read_bytes(),
-                             b'baseline')
-            (downloads / 'android-unicode-field-ja-baseline.png').unlink()
-            (downloads / 'commands.json').unlink()
-            self.baseline(downloads, 'android', present=False)
-            builder = ScreenshotReport(downloads, root / 'deleted', 'ja', ('android',))
-            self.assertIn('Not compared: no baseline', builder.build())
-            self.assertEqual(builder.unavailable, [])
-
-    def test_github_api_updates_ref_with_patch(self):
-        """Updating the image branch sends the requested SHA and force flag."""
-        with patch('e2e.screenshot_report.github_api.subprocess.run') as run:
-            run.return_value.stdout = '{}'
-            GitHubApi().update_ref('repos/owner/repo/git/refs/heads/screenshot-reports',
-                                   'new-commit', force=True)
-        self.assertEqual(run.call_args.args[0][-4:], ['--method', 'PATCH', '--input', '-'])
-        self.assertEqual(json.loads(run.call_args.kwargs['input']),
-                         {'sha': 'new-commit', 'force': True})
-
     def test_maestro_result_and_diff_are_reported_without_comparing_images(self):
         """The summary uses Maestro's failure and Diff without comparing pixels."""
         with tempfile.TemporaryDirectory() as directory:
@@ -154,7 +128,7 @@ class ScreenshotReportTest(unittest.TestCase):
             flow.mkdir(parents=True)
             (downloads / 'ios-unicode-field-ja.png').write_bytes(b'current')
             (root / 'baselines').mkdir()
-            self.baseline(downloads, 'ios')
+            baseline(downloads, 'ios')
             (flow / 'assert-screenshot').mkdir()
             (flow / 'assert-screenshot' / 'example-diff.png').write_bytes(b'maestro diff')
             (flow / 'commands.json').write_text(json.dumps([
@@ -176,11 +150,11 @@ class ScreenshotReportTest(unittest.TestCase):
             downloads.mkdir()
             baselines.mkdir()
             (downloads / 'ios-unicode-field-ja.png').write_bytes(b'current')
-            self.baseline(downloads, 'ios', present=False)
+            baseline(downloads, 'ios', present=False)
             report = ScreenshotReport(downloads, root / 'report', 'ja', ('ios',)).build()
             self.assertIn('Not compared: no baseline', report)
             self.assertNotIn('PASS', report)
-            self.baseline(root / 'downloads', 'ios')
+            baseline(root / 'downloads', 'ios')
             builder = ScreenshotReport(downloads, root / 'report2', 'ja', ('ios',))
             report = builder.build()
             self.assertIn('result unavailable', report)
@@ -195,7 +169,7 @@ class ScreenshotReportTest(unittest.TestCase):
             downloads.mkdir()
             baselines.mkdir()
             (downloads / 'ios-unicode-field-ja.png').write_bytes(b'current')
-            self.baseline(root / 'downloads', 'ios')
+            baseline(root / 'downloads', 'ios')
             output = root / 'report'
             summary = root / 'job-summary.md'
             argv = ['cli.py', '--downloads', str(downloads),
@@ -209,35 +183,6 @@ class ScreenshotReportTest(unittest.TestCase):
             self.assertIn('result unavailable', (output / 'summary.md').read_text())
             self.assertTrue((output / 'ios-unicode-field-ja-current.png').exists())
 
-    def test_versioned_artifacts_keep_weekly_captures_separate(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            downloads = root / 'downloads'
-            for version, locale, status in (
-                    ('16', 'ja', 'FAILED'), ('17', 'ja', 'COMPLETED'),
-                    ('17', 'en', 'FAILED')):
-                artifact = downloads / f'maestro-android-unicode-{version}-{locale}'
-                artifact.mkdir(parents=True)
-                stem = f'android-unicode-field-{locale}'
-                (artifact / f'{stem}.png').write_bytes(version.encode())
-                (artifact / f'{stem}-baseline-state.txt').write_text('present')
-                (artifact / f'{stem}-baseline.png').write_bytes(b'baseline')
-                (artifact / 'commands.json').write_text(json.dumps([
-                    {'command': {'assertScreenshotCommand': {}},
-                     'metadata': {'status': status}}]))
-
-            output = root / 'report'
-            builder = ScreenshotReport(downloads, output, 'ja', ('android',))
-            report = builder.build()
-
-            self.assertIn('### android 16 / ja\n\nMaestro assertScreenshot: FAILED', report)
-            self.assertIn('### android 17 / ja\n\nMaestro assertScreenshot: COMPLETED', report)
-            self.assertNotIn('/ en', report)
-            self.assertEqual(builder.unavailable, [])
-            for version in ('16', '17'):
-                current = output / f'android-{version}-unicode-field-ja-current.png'
-                self.assertEqual(current.read_bytes(), version.encode())
-
     def test_malformed_maestro_result_is_unavailable(self):
         """An unreadable commands.json becomes an unavailable assertion result."""
         with tempfile.TemporaryDirectory() as directory:
@@ -248,7 +193,7 @@ class ScreenshotReportTest(unittest.TestCase):
             (root / 'downloads' / 'ios-unicode-field-ja.png').write_bytes(b'current')
             baselines = root / 'baselines'
             baselines.mkdir()
-            self.baseline(root / 'downloads', 'ios')
+            baseline(root / 'downloads', 'ios')
             builder = ScreenshotReport(root / 'downloads', root / 'report', 'ja', ('ios',))
             report = builder.build()
             self.assertIn('result unavailable', report)
@@ -266,7 +211,7 @@ class ScreenshotReportTest(unittest.TestCase):
             (root / 'downloads' / 'ios-unicode-field-ja.png').write_bytes(b'current')
             baselines = root / 'baselines'
             baselines.mkdir()
-            self.baseline(root / 'downloads', 'ios')
+            baseline(root / 'downloads', 'ios')
             builder = ScreenshotReport(root / 'downloads', root / 'report', 'ja', ('ios',))
             report = builder.build()
             self.assertIn('Maestro assertScreenshot: COMPLETED', report)
@@ -298,7 +243,7 @@ class ScreenshotReportTest(unittest.TestCase):
                         flow.mkdir(parents=True)
                         stem = f'{platform}-unicode-field-ja.png'
                         (artifact / stem).write_bytes(b'current')
-                        self.baseline(artifact, platform)
+                        baseline(artifact, platform)
                         if status is not None:
                             commands = json.dumps([{
                                 'command': {'assertScreenshotCommand': {}},
@@ -334,6 +279,64 @@ class ScreenshotReportTest(unittest.TestCase):
                         builder = ScreenshotReport(downloads, output, 'ja', tuple(results))
                         other = 'android' if set(results) == {'ios'} else 'ios'
                         self.assertEqual(builder.assertion(other), (None, []))
+
+
+class ScreenshotReportStorageTest(unittest.TestCase):
+    """Verify baseline updates, versioned captures, and image cleanup."""
+
+    def test_artifact_baseline_update_and_deletion(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            downloads = root / 'downloads'
+            downloads.mkdir()
+            (downloads / 'android-unicode-field-ja.png').write_bytes(b'current')
+            # A checkout baseline must never affect the report.
+            (root / 'baselines').mkdir()
+            (root / 'baselines' / 'android-unicode-field-ja.png').write_bytes(b'old')
+            baseline(downloads, 'android')
+            (downloads / 'commands.json').write_text(json.dumps([{
+                'command': {'assertScreenshotCommand': {}},
+                'metadata': {'status': 'COMPLETED'}}]))
+            builder = ScreenshotReport(downloads, root / 'report', 'ja', ('android',))
+            builder.build()
+            self.assertEqual(builder.unavailable, [])
+            self.assertEqual((root / 'report' / 'android-unicode-field-ja-baseline.png').read_bytes(),
+                             b'baseline')
+            (downloads / 'android-unicode-field-ja-baseline.png').unlink()
+            (downloads / 'commands.json').unlink()
+            baseline(downloads, 'android', present=False)
+            builder = ScreenshotReport(downloads, root / 'deleted', 'ja', ('android',))
+            self.assertIn('Not compared: no baseline', builder.build())
+            self.assertEqual(builder.unavailable, [])
+
+    def test_versioned_artifacts_keep_weekly_captures_separate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            downloads = root / 'downloads'
+            for version, locale, status in (
+                    ('16', 'ja', 'FAILED'), ('17', 'ja', 'COMPLETED'),
+                    ('17', 'en', 'FAILED')):
+                artifact = downloads / f'maestro-android-unicode-{version}-{locale}'
+                artifact.mkdir(parents=True)
+                stem = f'android-unicode-field-{locale}'
+                (artifact / f'{stem}.png').write_bytes(version.encode())
+                (artifact / f'{stem}-baseline-state.txt').write_text('present')
+                (artifact / f'{stem}-baseline.png').write_bytes(b'baseline')
+                (artifact / 'commands.json').write_text(json.dumps([
+                    {'command': {'assertScreenshotCommand': {}},
+                     'metadata': {'status': status}}]))
+
+            output = root / 'report'
+            builder = ScreenshotReport(downloads, output, 'ja', ('android',))
+            report = builder.build()
+
+            self.assertIn('### android 16 / ja\n\nMaestro assertScreenshot: FAILED', report)
+            self.assertIn('### android 17 / ja\n\nMaestro assertScreenshot: COMPLETED', report)
+            self.assertNotIn('/ en', report)
+            self.assertEqual(builder.unavailable, [])
+            for version in ('16', '17'):
+                current = output / f'android-{version}-unicode-field-ja-current.png'
+                self.assertEqual(current.read_bytes(), version.encode())
 
     def test_closed_pr_images_are_removed_early(self):
         """Closing a PR removes only images associated with that PR."""
@@ -406,6 +409,20 @@ class ScreenshotReportTest(unittest.TestCase):
         self.assertEqual([item['sha'] for item in deletion['tree']], [None, None])
         api.update_ref.assert_called_once_with(
             'repos/owner/repo/git/refs/heads/screenshot-reports', 'new-commit', force=True)
+
+
+class GitHubApiTest(unittest.TestCase):
+    """Verify how the report publisher updates a GitHub ref."""
+
+    def test_github_api_updates_ref_with_patch(self):
+        """Updating the image branch sends the requested SHA and force flag."""
+        with patch('e2e.screenshot_report.github_api.subprocess.run') as run:
+            run.return_value.stdout = '{}'
+            GitHubApi().update_ref('repos/owner/repo/git/refs/heads/screenshot-reports',
+                                   'new-commit', force=True)
+        self.assertEqual(run.call_args.args[0][-4:], ['--method', 'PATCH', '--input', '-'])
+        self.assertEqual(json.loads(run.call_args.kwargs['input']),
+                         {'sha': 'new-commit', 'force': True})
 
 
 if __name__ == '__main__':

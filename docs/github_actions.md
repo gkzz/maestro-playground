@@ -64,5 +64,6 @@ Maestro の artifact と比較レポートの artifact も `retention-days: 1` �
 
 画像の公開と削除を行う専用ジョブには、`contents: write` を付与します。PR の E2E ジョブには書き込み権限を付与しません。公開ジョブはデフォルトブランチのコードを実行します。fork からの PR では画像公開ジョブを実行せず、通常の Maestro artifact を使用します。
 
-Android で Maestro の実行開始時に、`deviceInfo` の取得中にデバイスサーバーが切断された場合、CI は1回だけ再実行します。初回の `maestro.log` は `maestro-first-attempt.log` として artifact に残します。
-画像の不一致や他のテスト失敗では再実行しません。
+Android の CI は、今回の Maestro ログに `deviceInfo` 取得中のデバイスサーバー切断が記録されていた場合、同じフローを1回だけ再実行します。実行前に既存のログを `maestro-previous-run.log` に退避し、再実行時は初回のログを `maestro-first-attempt.log` として artifact に残します。
+
+初回失敗時の UI 階層に Pixel Launcher または System UI の応答停止ダイアログが記録されていた場合は、ダイアログが消えたことを UI 階層で確認してから、同じフローを1回だけ再実行します。初回のログ、スクリーンショット、UI 階層は `first-attempt-maestro-android-*` artifact に保存します。ダイアログが残る場合や、通常の要素未検出や画像の不一致が起きた場合は、初回の結果を返します。
