@@ -34,11 +34,13 @@ CI では、既存の Emulator / Simulator のセットアップで `E2E_LOCALE`
 
 ## 画像比較サマリー
 
-PR・週次・手動実行の E2E では、テストジョブが終わると同じリビジョンの `Screenshot report` workflow が Job Summary を生成します。OS・バージョン・ロケールごとに、Maestro の `assertScreenshot` の PASS / FAIL、設定したしきい値、元の E2E artifact のダウンロードリンクを表示します。
+E2E は、mise の設定とロックファイルで固定した公式 Maestro CLI 2.13.0 を使います。PR・週次・手動実行では、テストジョブが終わると同じリビジョンの `Screenshot report` workflow が Job Summary を生成します。OS・バージョン・ロケールごとに、`assertScreenshot` の結果、設定したしきい値、元の E2E artifact のダウンロードリンクを表示します。
 
 基準画像がなく、Maestro が比較をスキップした場合は未比較と表示します。`commands.json` や実行結果を取得できない場合はサマリーに理由を表示し、レポートジョブを失敗させます。画像比較の失敗は元の E2E ジョブでも確認できます。
 
-Maestro が生成した差分画像（`*_diff.png`）と `takeScreenshot` のキャプチャは、既存の Maestro artifact に1日間保存します。基準画像はアップロード対象から除外します。キャプチャはフロー内で別途撮影した画像です。Maestro 2.13.0 の出力形式では実測一致率とアサーションに使った実画像を取得できないため、サマリーには掲載しません。以前 `screenshot-reports` ブランチに保存した画像はこの変更では削除されません。
+GitHub にログインし、閲覧権限のある E2E 実行を開きます。Job Summary で対象の OS・バージョン・ロケールのリンクを選ぶと、Maestro artifact を ZIP で取得できます。保持期間は1日です。ZIP には Maestro が生成した差分画像（`*_diff.png`）と、フロー内で別途撮影した `takeScreenshot` のキャプチャが含まれます。アップロード時に基準画像は除外します。
+
+サマリーに表示するしきい値は、比較を合格とするための設定値です。実測一致率と、`assertScreenshot` が比較に使った実画像の取得は [Issue #41](https://github.com/gkzz/maestro-playground/issues/41) の残件です。
 
 Android の CI は、今回の Maestro ログに `deviceInfo` 取得中のデバイスサーバー切断が記録されていた場合、同じフローを1回だけ再実行します。実行前に既存のログを `maestro-previous-run.log` に退避し、再実行時は初回のログを `maestro-first-attempt.log` として artifact に残します。
 
