@@ -87,12 +87,12 @@ EOF
 
 Linux 上で Android SDK と Emulator もセットアップする場合は、Makefile の target を使います。
 
-[公式手順](https://developer.android.com/tools/agents/android-cli/download)で Android CLI をインストールし、同じシェルで `ANDROID_HOME` と `ANDROID_SDK_ROOT` を同じ SDK ディレクトリに設定してください。SDK の選択順は `ANDROID_SDK_ROOT`、`ANDROID_HOME`、`/usr/local/lib/android/sdk` です。SDK ステップは `android sdk install` で Command-line Tools 22.0、Platform 36 と `google_apis;x86_64` の system image をインストールします。AVD 作成は固定した Command-line Tools 22.0 の `avdmanager` を使います。新 CLI の `android emulator create` は API / image を指定できず、標準の Play Store image は日本語切り替えに必要な `adb root` を使えないためです。ローカルでは子プロセスの環境変数は親シェルに反映されないため、SDK の `platform-tools` と `emulator` も `PATH` に追加してください。
+[公式手順](https://developer.android.com/tools/agents/android-cli/download)で Android CLI をインストールし、同じシェルで `ANDROID_HOME` と `ANDROID_SDK_ROOT` を同じ SDK ディレクトリに設定してください。SDK の選択順は `ANDROID_SDK_ROOT`、`ANDROID_HOME`、`/usr/local/lib/android/sdk` です。SDK ステップは `android sdk install` で Command-line Tools 22.0、Platform 36 と Android 17 の `google_apis_ps16k;x86_64` system image をインストールします。AVD 作成は固定した Command-line Tools 22.0 の `avdmanager` を使います。新 CLI の `android emulator create` は API / image を指定できず、標準の Play Store image は日本語切り替えに必要な `adb root` を使えないためです。ローカルでは子プロセスの環境変数は親シェルに反映されないため、SDK の `platform-tools` と `emulator` も `PATH` に追加してください。
 
 ```sh
-API_LEVEL=36 ARCH=x86_64 TARGET=google_apis make setup-android-sdk
-API_LEVEL=36 ARCH=x86_64 TARGET=google_apis PROFILE=pixel_9 make setup-android-avd
-API_LEVEL=36 EMULATOR_PORT=5554 make boot-android-emulator
+API_LEVEL=37.0 ARCH=x86_64 TARGET=google_apis_ps16k make setup-android-sdk
+API_LEVEL=37.0 ARCH=x86_64 TARGET=google_apis_ps16k PROFILE=pixel_9 make setup-android-avd
+API_LEVEL=37.0 EMULATOR_PORT=5554 make boot-android-emulator
 ```
 
 ```sh
@@ -105,7 +105,8 @@ make test-android-wikipedia
 iOS Simulator を起動してから実行します。
 
 ```sh
-RUNTIME_NAME="iOS 26.2" DEVICE_TYPE_NAME="iPhone 17 Pro" make setup-ios-simulator
+export DEVELOPER_DIR=/Applications/Xcode_27.app/Contents/Developer
+RUNTIME_NAME="iOS 27.0" DEVICE_TYPE_NAME="iPhone 18 Pro" make setup-ios-simulator
 make download-ios-apps
 make install-ios-apps
 make test-ios-settings
@@ -157,28 +158,32 @@ make test-android
 
 ## Flutter Unicode input
 
-Build the upstream [Flutter demo app](https://github.com/mobile-dev-inc/Maestro/tree/7b0d53fb3e1e1740aba00444808718fda279e112/e2e/demo_app)
+Build the upstream [Flutter demo app](https://github.com/mobile-dev-inc/Maestro/tree/4413a3325bef192044c0a9a094364dafe1f285a0/e2e/demo_app)
 with the Flutter version pinned in [`.config/flutter/mise.toml`](.config/flutter/mise.toml),
-Java 17.0.21+9 and Android Platform 36. Set `NDK_VERSION`
+Java 17.0.21+9 and Android Platform 36. The SDK setup installs Build Tools
+36.0.0 for the demo app's Android Gradle Plugin 9.1.1. Set `NDK_VERSION`
 to explicitly install the build NDK; settings and Wikipedia do not require it.
 Install the locked Flutter SDK with `make install-flutter`.
 After SDK setup, build the APK, start the emulator and install the app:
 
 ```sh
-API_LEVEL=36 ARCH=x86_64 TARGET=google_apis NDK_VERSION=28.2.13676358 make setup-android-sdk
+API_LEVEL=37.0 ARCH=x86_64 TARGET=google_apis_ps16k NDK_VERSION=28.2.13676358 make setup-android-sdk
 make build-demo-app
-API_LEVEL=36 ARCH=x86_64 TARGET=google_apis PROFILE=pixel_9 make setup-android-avd
-API_LEVEL=36 EMULATOR_PORT=5554 make boot-android-emulator
+API_LEVEL=37.0 ARCH=x86_64 TARGET=google_apis_ps16k PROFILE=pixel_9 make setup-android-avd
+API_LEVEL=37.0 E2E_LOCALE=en EMULATOR_PORT=5554 make boot-android-emulator
 make install-android-apps
-make test-android-unicode
+ANDROID_VERSION=17 E2E_LOCALE=en make test-android-unicode
 ```
 
 On macOS, use the same pinned Flutter SDK, Xcode and CocoaPods to build for iOS Simulator.
 Start the simulator before installing the app:
 
 ```sh
+export DEVELOPER_DIR=/Applications/Xcode_27.app/Contents/Developer
+export IOS_VERSION=27
+export E2E_LOCALE=en
 make build-demo-app-ios
-RUNTIME_NAME="iOS 26.2" DEVICE_TYPE_NAME="iPhone 17 Pro" make setup-ios-simulator
+RUNTIME_NAME="iOS 27.0" DEVICE_TYPE_NAME="iPhone 18 Pro" make setup-ios-simulator
 make install-ios-apps
 make test-ios-unicode
 ```
@@ -195,18 +200,56 @@ Renovate updates the Flutter version and mise lockfile together and never auto-m
 Flutter updates. Before merging, require all three Android flows to pass and
 manually dispatch `ios` to verify all three iOS flows on the update branch.
 If an update changes Flutter's SDK / NDK requirements, adjust those pins in the same PR.
-Android API 36 is a manually selected test target. Emulator binary pinning and
-Renovate management are deferred to a separate PR.
+Emulator binary pinning and Renovate management are deferred to a separate PR.
 
-The source revision is pinned in `e2e/build_demo_app`. Source and app output go to
+The source revision is pinned in `e2e/build_demo_app`. Android and iOS builds use
+the build settings from that revision. Verify compatibility with the pinned Flutter
+SDK when updating either the source revision or Flutter.
+
+Source and app output go to
 ignored `local/` and `e2e/apps/` directories. No upstream Actions artifact is required.
 The flow opens `Input/Keyboard`, inputs `東京` with `inputText`, and checks the
 `textInput` field by ID and exact text, then checks `copyTextFrom` for exact equality.
 This tests direct Unicode input, not Japanese keyboard composition or conversion.
 `copyTextFrom` reads into Maestro memory; it does not verify the system clipboard.
 
-Both Android and iOS CI matrices include `unicode`. iOS runs only through manual
-**E2E → Run workflow** dispatch; select this branch and `ios` or `all`.
-Artifacts are saved as `maestro-ios-unicode` for the iOS flow.
+## E2E workflow
+
+| Trigger | Unicode coverage | Baseline |
+| --- | --- | --- |
+| Pull request | Android 17 and iOS 27.0, in Japanese and English (4 jobs) | Required |
+| Weekly, Monday at 05:23 JST | Android 16/17 and iOS 26.2/27.0, in Japanese and English (8 jobs) | Required |
+| Manual | Selected OS and locale on each selected platform | Optional |
+
+For a manual run, open **E2E → Run workflow**, select the branch and platform
+(`all`, `android` or `ios`), and use `android_configuration` and
+`ios_configuration` to choose a version and locale. The defaults are Android 17
+and iOS 27.0 in Japanese. Each selected platform runs Settings, Wikipedia and Unicode.
+
+| Android version | Emulator API | System image |
+| --- | --- | --- |
+| 17 | `37.0` | `google_apis_ps16k` |
+| 16 | `36` | `google_apis` |
+
+Manual runs with different Android versions can run concurrently. The demo app
+build uses compile SDK 36 for both versions.
+
+To reproduce Android 16 locally, use `API_LEVEL=36` and `TARGET=google_apis` in
+the setup commands above. For local Unicode runs, set `ANDROID_VERSION` to the
+version of the running emulator (`16` or `17`).
+The Unicode flow selects a [baseline by OS version and locale](docs/DEVELOPMENT.md).
+Manual runs capture the screenshot and skip comparison when the matching
+baseline is missing. Set `E2E_REQUIRE_SCREENSHOT_BASELINE=true` to require a
+baseline during local Unicode runs. PR and weekly artifacts use
+`maestro-<platform>-unicode-<os_version>-<locale>`. Manual runs use
+`maestro-<platform>-unicode`.
+
 The default local suites remain settings and Wikipedia; select
-`make test-android-unicode` or `make test-ios-unicode` explicitly.
+`ANDROID_VERSION=17 E2E_LOCALE=en make test-android-unicode` or
+`IOS_VERSION=27 E2E_LOCALE=en make test-ios-unicode` explicitly.
+
+
+## GitHub Actions dependencies
+
+Action versions and resolved commits are managed with Renovate and `actions.lock`.
+See [the update guide](docs/actions-lock.md) for manual updates and verification.

@@ -1,39 +1,35 @@
-"""Build screenshot reports and attach uploaded artifact links to Job Summary."""
+"""Write the Flutter screenshot comparison to GitHub Actions Job Summary."""
 import argparse
 import os
+import tomllib
 from pathlib import Path
 
-from .report import ScreenshotReport
+from .report import section
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--downloads', type=Path)
-    parser.add_argument('--platform', choices=('android', 'ios', 'all'))
-    parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--locale', choices=('ja', 'en'))
-    parser.add_argument('--source-run', type=int)
-    parser.add_argument('--artifact-url', help='Attach the uploaded artifact URL to an existing summary')
+    parser.add_argument('--downloads', type=Path, required=True)
     args = parser.parse_args()
-    if args.artifact_url:
-        summary_path = args.output / 'summary.md'
-        report = summary_path.read_text().replace('@@', args.artifact_url)
-        summary_path.write_text(report)
-        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-            summary.write(report)
-        return
-    if not all((args.downloads, args.locale, args.source_run, args.platform)):
-        parser.error('--downloads, --locale, --source-run and --platform are required')
+
+    with Path('.config/mise/config.toml').open('rb') as config:
+        version = tomllib.load(config)['tools']['maestro'].removeprefix('cli-')
     repository = os.environ['GITHUB_REPOSITORY']
-    builder = ScreenshotReport(args.downloads, args.output, args.locale,
-                               ('android', 'ios') if args.platform == 'all' else (args.platform,))
-    report = (f'## Flutter screenshot comparison\n\n'
-              f'[Source E2E run](https://github.com/{repository}/actions/runs/{args.source_run})\n\n'
-              + builder.build())
-    (args.output / 'summary.md').write_text(report)
-    print(report)
-    if builder.unavailable:
-        raise SystemExit('Screenshot assertion result unavailable: ' + '; '.join(builder.unavailable))
+    run_url = f'https://github.com/{repository}/actions/runs/{os.environ["GITHUB_RUN_ID"]}'
+    sections = ['## Flutter screenshot comparison', f'Maestro {version}']
+    errors = []
+    for row in (args.downloads / 'expected.tsv').read_text().splitlines():
+        platform, version, locale, name, artifact_id = row.split('\t')
+        url = f'{run_url}/artifacts/{artifact_id}' if artifact_id.isdigit() else None
+        markdown, error = section(args.downloads / name, platform, version, locale, url)
+        sections.append(markdown)
+        if error:
+            errors.append(f'{platform} {version} / {locale}: {error}')
+
+    with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+        summary.write('\n\n'.join(sections) + '\n')
+    if errors:
+        raise SystemExit('\n'.join(errors))
 
 
 if __name__ == '__main__':

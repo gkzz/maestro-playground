@@ -18,15 +18,15 @@ runs:
         echo "MISE_CONFIG_FILE=$GITHUB_WORKSPACE/.config/mise/config.toml" >> "$GITHUB_ENV"
       env:
         # CI-only mise pin.
-        MISE_VERSION: "2026.10.14"
-        # mise v2026.10.14 mise-linux-x64.tar.xz
-        MISE_SHA256_LINUX_X64: "1c31a411eb1a55327d578e500a121acd21d9948a8a6012a75c68868c44f540ad"
-        # mise v2026.10.14 mise-linux-arm64.tar.xz
-        MISE_SHA256_LINUX_ARM64: "d99f8103c7cf1692bc60d190eaad5acb33f56c75032327255f8c14d2db2b5636"
-        # mise v2026.10.14 mise-macos-x64.tar.xz
-        MISE_SHA256_MACOS_X64: "c1685f6bc717666a4a48f48d460ae958b66cd409a2b5fcc28a7d32cb5129ad91"
-        # mise v2026.10.14 mise-macos-arm64.tar.xz
-        MISE_SHA256_MACOS_ARM64: "86660549ef546a4d491c9f7829112f5f5157d5a41a660ddaab059e6284bf51fe"
+        MISE_VERSION: "2026.11.9"
+        # mise v2026.11.9 mise-linux-x64.tar.xz
+        MISE_SHA256_LINUX_X64: "4478310819f34f03744ab17f6dfa01300f1efe45e81d91dd6ed8886e0c7ff7f4"
+        # mise v2026.11.9 mise-linux-arm64.tar.xz
+        MISE_SHA256_LINUX_ARM64: "75c52cea2d8ae0df5b7c25b8b6e25cb6f1e3d1b6918a1b49ff6356d7ee98ec6c"
+        # mise v2026.11.9 mise-macos-x64.tar.xz
+        MISE_SHA256_MACOS_X64: "91aeab7d88340965d7901d1c83c8a9645fcdd4498de3464d182820ac4cbb639e"
+        # mise v2026.11.9 mise-macos-arm64.tar.xz
+        MISE_SHA256_MACOS_ARM64: "597924f55841a6f0218aebda5227c781437450b8557e4f7676368e2e99b8b1b8"
 
     - name: Install mise tools
       if: inputs.install == 'true'

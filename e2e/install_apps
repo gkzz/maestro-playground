@@ -15,12 +15,8 @@ repo_dir="$(CDPATH= cd -- "$script_dir/.." && pwd)"
 
 case "$platform" in
   android)
-    if [ -f "$repo_dir/local/android.env" ]; then
-      set -a
-      # shellcheck disable=SC1091
-      . "$repo_dir/local/android.env"
-      set +a
-    fi
+    . "$script_dir/android_env.sh"
+    load_android_env "$repo_dir/local/android.env"
 
     command -v adb >/dev/null 2>&1 || { echo "adb is required" >&2; exit 1; }
     installed=false

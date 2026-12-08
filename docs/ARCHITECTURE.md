@@ -100,7 +100,8 @@ Pull Request では `Lint` を実行します。`Test` と `E2E` は `docs/**` �
 ```mermaid
 flowchart TB
   pr[Pull Request]
-  dispatch[workflow_dispatch: platform を選択]
+  dispatch[workflow_dispatch: platform・OS・ロケールを選択]
+  schedule[週次実行]
 
   subgraph lint[Lint]
     actionlint[actionlint]
@@ -127,7 +128,10 @@ flowchart TB
 
   pr --> lint
   pr --> test
-  pr --> e2e
+  pr -->|Android 17 / ja・en| androidUnicode
+  pr -->|iOS 27 / ja・en| iosUnicode
+  schedule -->|Android 16・17 / ja・en| androidUnicode
+  schedule -->|iOS 26・27 / ja・en| iosUnicode
   dispatch -->|all / android| e2e
   dispatch -->|all / ios| iosE2E
 ```
@@ -136,7 +140,9 @@ flowchart TB
 
 `Test` は対象ファイルを変更した PR、`main` への push、手動実行で起動します。
 
-PR の `E2E` は Android の3フローを実行します。iOS は `workflow_dispatch` のみで実行し、`platform` が `ios` または `all` の場合に3フローを実行します。Android は手動実行でも `android` または `all` を選ぶと実行されます。ロケールは PR では `ja`、手動実行では `locale` 入力（既定値 `ja`）です。
+PR の `E2E` は Android 17 と iOS 27 で、`ja` と `en` の `unicode` フローを実行します。週次実行では Android 16 / 17 と iOS 26 / 27 を対象に、各 OS バージョンで両ロケールの `unicode` フローを実行します。
+
+手動実行では `platform` で `all` / `android` / `ios` を選び、`android_configuration` と `ios_configuration` で各プラットフォームの OS バージョンとロケールを指定します。選択したプラットフォームで `settings`、`wikipedia`、`unicode` の3フローを実行します。
 
 ### Runtime Setup in CI
 

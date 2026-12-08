@@ -3,8 +3,10 @@ name: E2E
 on:
   pull_request:
     paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
+      - "docs/**"
+      - "**/*.md"
+  schedule:
+    - cron: "23 20 * * 0" # Monday 05:23 JST
   workflow_dispatch:
     inputs:
       platform:
@@ -16,43 +18,52 @@ on:
           - all
           - android
           - ios
-      locale:
-        description: Device locale
+      android_configuration:
+        description: Android OS and locale
         required: true
-        default: ja
+        default: "Android 17 & ja"
         type: choice
         options:
-          - ja
-          - en
+          - "Android 17 & en"
+          - "Android 17 & ja"
+          - "Android 16 & en"
+          - "Android 16 & ja"
+      ios_configuration:
+        description: iOS Simulator OS and locale
+        required: true
+        default: "iOS 27 & ja"
+        type: choice
+        options:
+          - "iOS 27 & en"
+          - "iOS 27 & ja"
+          - "iOS 26 & ja"
+          - "iOS 26 & en"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.platform || 'all' }}-${{ inputs.locale || 'ja' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.platform || 'all' }}${{ inputs.platform != 'ios' && format('-{0}', inputs.android_configuration || 'Android 17 & ja') || '' }}${{ inputs.platform != 'android' && format('-{0}', inputs.ios_configuration || 'iOS 27 & ja') || '' }}
   cancel-in-progress: true
 
 jobs:
   test-android:
-    name: Android / ${{ matrix.display_name }}
-    if: ${{ github.event_name == 'pull_request' || inputs.platform == 'all' || inputs.platform == 'android' }}
+    name: Android / ${{ matrix.flow }} / ${{ matrix.os_version }} / ${{ matrix.locale }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'android' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      E2E_LOCALE: ${{ inputs.locale || 'ja' }}
+      E2E_LOCALE: ${{ matrix.locale }}
+      ANDROID_VERSION: ${{ matrix.os_version }}
+      API_LEVEL: ${{ matrix.os_version == '16' && '36' || '37.0' }}
+      TARGET: ${{ matrix.os_version == '16' && 'google_apis' || 'google_apis_ps16k' }}
+      COMPILE_SDK: "36"
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - flow: settings
-            display_name: Settings
-            requires_apps: false
-          - flow: wikipedia
-            display_name: Wikipedia
-            requires_apps: true
-          - flow: unicode
-            display_name: Unicode input and screenshot
-            requires_apps: true
+        os_version: ${{ fromJSON(github.event_name == 'schedule' && '["16","17"]' || (github.event_name == 'workflow_dispatch' && startsWith(inputs.android_configuration, 'Android 16 & ')) && '["16"]' || '["17"]') }}
+        locale: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ja","en"]' || endsWith(inputs.android_configuration, ' & ja') && '["ja"]' || '["en"]') }}
+        flow: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["settings","wikipedia","unicode"]' || '["unicode"]') }}
 
     steps:
       - name: Enable KVM group perms
@@ -61,7 +72,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - name: Install tools
         uses: ./.github/actions/setup-mise
@@ -70,21 +81,19 @@ jobs:
 
       - name: Setup Java for Flutter build
         if: ${{ matrix.flow == 'unicode' }}
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
-          java-version: '17.0.21+9'
+          java-version: "17.0.21+9"
 
       - name: Install Android CLI
         run: bash setup/android-cli-install.sh
 
       - name: Setup Android SDK
         env:
-          API_LEVEL: 36
           # Only unicode builds the Flutter demo app.
           NDK_VERSION: ${{ matrix.flow == 'unicode' && '28.2.13676358' || '' }}
           ARCH: x86_64
-          TARGET: google_apis
         run: make setup-android-sdk
 
       - name: Setup Flutter
@@ -99,10 +108,10 @@ jobs:
       - name: Setup Android Emulator
         uses: ./.github/actions/setup-android-emulator
         with:
-          api-level: 36
+          api-level: ${{ env.API_LEVEL }}
           arch: x86_64
           profile: pixel_9
-          target: google_apis
+          target: ${{ env.TARGET }}
           emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -accel on -no-metrics -camera-back emulated
 
@@ -115,7 +124,7 @@ jobs:
           } > local/android.env
 
       - name: Install test apps
-        if: ${{ matrix.requires_apps && matrix.flow != 'unicode' }}
+        if: ${{ matrix.flow == 'wikipedia' }}
         run: |
           e2e/download_apps android
           e2e/install_apps android
@@ -127,6 +136,7 @@ jobs:
       - name: Run Maestro on Android
         env:
           E2E_FLOW: ${{ matrix.flow }}
+          E2E_REQUIRE_SCREENSHOT_BASELINE: ${{ matrix.flow == 'unicode' && github.event_name != 'workflow_dispatch' }}
         run: |
           e2e/test_android_with_retry
 
@@ -135,44 +145,53 @@ jobs:
         run: adb -s "${ANDROID_EMULATOR_SERIAL:-emulator-5554}" emu kill || true
 
       - name: Upload Maestro artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: maestro-android-${{ matrix.flow }}
+          name: maestro-android-${{ matrix.flow }}${{ github.event_name != 'workflow_dispatch' && format('-{0}-{1}', matrix.os_version, matrix.locale) || '' }}
           path: |
             artifacts/maestro/android/${{ matrix.flow }}
-            !artifacts/maestro/android/${{ matrix.flow }}/*-baseline.png
+            !artifacts/maestro/android/${{ matrix.flow }}/**/*-baseline.png
+          retention-days: 1
+
+      - name: Upload first-attempt Maestro artifacts
+        uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: first-attempt-maestro-android-${{ matrix.flow }}${{ github.event_name != 'workflow_dispatch' && format('-{0}-{1}', matrix.os_version, matrix.locale) || '' }}
+          path: |
+            artifacts/maestro/android/${{ matrix.flow }}-first-attempt.*
+            !artifacts/maestro/android/${{ matrix.flow }}-first-attempt.*/**/*-baseline.png
+          if-no-files-found: ignore
           retention-days: 1
 
   test-ios:
-    name: iOS / ${{ matrix.display_name }}
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.platform == 'all' || inputs.platform == 'ios') }}
-    runs-on: macos-26
+    name: iOS / ${{ matrix.flow }} / ${{ matrix.os_version }} / ${{ matrix.locale }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'ios' }}
+    runs-on: ${{ matrix.os_version == '26' && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 120
     env:
-      E2E_LOCALE: ${{ inputs.locale || 'ja' }}
+      E2E_LOCALE: ${{ matrix.locale }}
+      IOS_VERSION: ${{ matrix.os_version }}
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - flow: settings
-            display_name: Settings
-            requires_apps: false
-          - flow: wikipedia
-            display_name: Wikipedia
-            requires_apps: true
-          - flow: unicode
-            display_name: Unicode input and screenshot
-            requires_apps: true
+        os_version: ${{ fromJSON(github.event_name == 'schedule' && '["26","27"]' || (github.event_name == 'workflow_dispatch' && startsWith(inputs.ios_configuration, 'iOS 26 & ')) && '["26"]' || '["27"]') }}
+        locale: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ja","en"]' || endsWith(inputs.ios_configuration, ' & ja') && '["ja"]' || '["en"]') }}
+        flow: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["settings","wikipedia","unicode"]' || '["unicode"]') }}
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - name: Install tools
         uses: ./.github/actions/setup-mise
         with:
           install: "true"
+
+      - name: Select Xcode 27
+        if: ${{ env.IOS_VERSION == '27' }}
+        run: echo 'DEVELOPER_DIR=/Applications/Xcode_27.app/Contents/Developer' >> "$GITHUB_ENV"
 
       - name: Setup Flutter
         if: ${{ matrix.flow == 'unicode' }}
@@ -185,11 +204,11 @@ jobs:
       - name: Setup iOS Simulator
         uses: ./.github/actions/setup-ios-simulator
         with:
-          runtime-name: iOS 26.2
-          device-type-name: iPhone 17 Pro
+          runtime-name: ${{ env.IOS_VERSION == '26' && 'iOS 26.2' || 'iOS 27.0' }}
+          device-type-name: ${{ env.IOS_VERSION == '26' && 'iPhone 17 Pro' || 'iPhone 18 Pro' }}
 
       - name: Install test apps
-        if: ${{ matrix.requires_apps && matrix.flow != 'unicode' }}
+        if: ${{ matrix.flow == 'wikipedia' }}
         run: |
           e2e/download_apps ios
           e2e/install_apps ios
@@ -201,28 +220,29 @@ jobs:
       - name: Run Maestro on iOS
         env:
           E2E_FLOW: ${{ matrix.flow }}
+          E2E_REQUIRE_SCREENSHOT_BASELINE: ${{ matrix.flow == 'unicode' && github.event_name != 'workflow_dispatch' }}
         run: |
           mise run maestro:test-ios
 
       - name: Upload Maestro artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: maestro-ios-${{ matrix.flow }}
+          name: maestro-ios-${{ matrix.flow }}${{ github.event_name != 'workflow_dispatch' && format('-{0}-{1}', matrix.os_version, matrix.locale) || '' }}
           path: |
             artifacts/maestro/ios/${{ matrix.flow }}
-            !artifacts/maestro/ios/${{ matrix.flow }}/*-baseline.png
+            !artifacts/maestro/ios/${{ matrix.flow }}/**/*-baseline.png
           retention-days: 1
 
   screenshot-report:
     name: Screenshot report
     needs: [test-android, test-ios]
-    if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: ${{ !cancelled() }}
     permissions:
       actions: read
       contents: read
     uses: ./.github/workflows/screenshot-report.yml
     with:
-      run_id: ${{ github.run_id }}
-      locale: ${{ inputs.locale || 'ja' }}
-      platform: ${{ github.event_name == 'pull_request' && 'android' || inputs.platform }}
+      platform: ${{ inputs.platform || 'all' }}
+      android_configuration: ${{ inputs.android_configuration || '' }}
+      ios_configuration: ${{ inputs.ios_configuration || '' }}

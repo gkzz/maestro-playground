@@ -23,7 +23,7 @@ if [ "$platform" = ios ]; then
   command -v xcrun >/dev/null 2>&1 || { echo "Xcode on macOS is required for the iOS Simulator build" >&2; exit 1; }
 fi
 # Pin app source so changes on upstream main cannot silently change this test.
-revision=7b0d53fb3e1e1740aba00444808718fda279e112
+revision=4413a3325bef192044c0a9a094364dafe1f285a0
 source_dir="$repo_dir/local/demo-app-$revision"
 mkdir -p "$source_dir" "$script_dir/apps"
 archive="$source_dir/source.tar.gz"
@@ -33,10 +33,6 @@ cd "$source_dir"
 flutter pub get
 case "$platform" in
   android)
-    # The pinned demo app uses Gradle 8.12, below this Flutter version's minimum.
-    wrapper=android/gradle/wrapper/gradle-wrapper.properties
-    sed 's/gradle-8\.12-all\.zip/gradle-8.14.3-all.zip/' "$wrapper" > "$wrapper.tmp"
-    mv "$wrapper.tmp" "$wrapper"
     flutter build apk
     cp build/app/outputs/flutter-apk/app-release.apk "$script_dir/apps/demo_app.apk"
     # Release build memory before the emulator test starts.
