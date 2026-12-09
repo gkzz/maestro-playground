@@ -58,21 +58,17 @@ jobs:
             [[ "$PLATFORM" == all || "$PLATFORM" == "$platform" ]] || continue
             if [[ "$platform" == android ]]; then
               configuration="$ANDROID_CONFIGURATION"
-              versions=(17)
-              [[ "$GITHUB_EVENT_NAME" != schedule ]] || versions=(16 17)
+              version=17
             else
               configuration="$IOS_CONFIGURATION"
-              versions=(27)
-              [[ "$GITHUB_EVENT_NAME" != schedule ]] || versions=(26 27)
+              version=27
             fi
             if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
               read -r _ version _ locale <<< "$configuration"
               collect "$platform" "$version" "$locale"
             else
-              for version in "${versions[@]}"; do
-                for locale in ja en; do
-                  collect "$platform" "$version" "$locale"
-                done
+              for locale in ja en; do
+                collect "$platform" "$version" "$locale"
               done
             fi
           done

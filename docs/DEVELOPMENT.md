@@ -193,8 +193,9 @@ iOS は `e2e/baselines/ios-<26|27>-unicode-field-<ja|en>.png` を参照します
 iOS の Unicode フローでは、起動中の Simulator に合わせて
 `IOS_VERSION` に `26` または `27` を指定してください。
 Simulator のセットアップとテストで同じ `E2E_LOCALE` を使います。
-PR では Android 17 と iOS 27 の Unicode フローを日本語・英語で実行します。
-月曜 05:23（日本時間）の週次実行では Android 16/17 と iOS 26/27 を日本語・英語で実行します。
+PR では Android 17 の Unicode フローを日本語・英語で実行します。
+月曜 05:23（日本時間）の週次実行では Android 17 と iOS 27 を日本語・英語で検証します。
+Android 16 と iOS 26 は手動実行で選べます。
 PR と週次実行では基準画像が必須です。手動実行では、対応する基準画像がない場合も撮影できます。
 
 基準画像を作るには、E2E を手動実行し、対象の OS とロケールを選択します。

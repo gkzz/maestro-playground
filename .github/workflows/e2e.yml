@@ -61,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os_version: ${{ fromJSON(github.event_name == 'schedule' && '["16","17"]' || (github.event_name == 'workflow_dispatch' && startsWith(inputs.android_configuration, 'Android 16 & ')) && '["16"]' || '["17"]') }}
+        os_version: ${{ fromJSON(github.event_name == 'workflow_dispatch' && startsWith(inputs.android_configuration, 'Android 16 & ') && '["16"]' || '["17"]') }}
         locale: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ja","en"]' || endsWith(inputs.android_configuration, ' & ja') && '["ja"]' || '["en"]') }}
         flow: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["settings","wikipedia","unicode"]' || '["unicode"]') }}
 
@@ -167,7 +167,8 @@ jobs:
 
   test-ios:
     name: iOS / ${{ matrix.flow }} / ${{ matrix.os_version }} / ${{ matrix.locale }}
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'ios' }}
+    # Limit automatic macOS runner use while https://github.com/orgs/community/discussions/211885 persists.
+    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platform != 'android') }}
     runs-on: ${{ matrix.os_version == '26' && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 120
     env:
@@ -177,7 +178,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os_version: ${{ fromJSON(github.event_name == 'schedule' && '["26","27"]' || (github.event_name == 'workflow_dispatch' && startsWith(inputs.ios_configuration, 'iOS 26 & ')) && '["26"]' || '["27"]') }}
+        os_version: ${{ fromJSON(github.event_name == 'workflow_dispatch' && startsWith(inputs.ios_configuration, 'iOS 26 & ') && '["26"]' || '["27"]') }}
         locale: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ja","en"]' || endsWith(inputs.ios_configuration, ' & ja') && '["ja"]' || '["en"]') }}
         flow: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["settings","wikipedia","unicode"]' || '["unicode"]') }}
 
@@ -243,6 +244,6 @@ jobs:
       contents: read
     uses: ./.github/workflows/screenshot-report.yml
     with:
-      platform: ${{ inputs.platform || 'all' }}
+      platform: ${{ github.event_name == 'pull_request' && 'android' || inputs.platform || 'all' }}
       android_configuration: ${{ inputs.android_configuration || '' }}
       ios_configuration: ${{ inputs.ios_configuration || '' }}
