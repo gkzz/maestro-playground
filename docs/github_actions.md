@@ -79,3 +79,23 @@ Android 17・日本語の `maestro-android-unicode-17-ja.zip` を展開した例
 - Android CI の応答停止時の再実行
   - 初回失敗時の UI 階層に Pixel Launcher または System UI の応答停止ダイアログが記録されていた場合は、ダイアログが消えたことを UI 階層で確認してから、同じフローを1回だけ再実行します。
   - 初回のログ、スクリーンショット、UI 階層は `first-attempt-maestro-android-*` artifact に保存します。ダイアログが残る場合や、通常の要素未検出や画像の不一致が起きた場合は、初回の結果を返します。
+
+#### ZIP 内のファイル例
+
+`android/commands.json` の `assertScreenshotCommand` には、比較しきい値 `99.5` と切り出し対象の `textInput` が記録されています。対応する実行結果は `"status" : "COMPLETED"` です。
+
+```text
+    "assertScreenshotCommand" : {
+      "path" : "${SCREENSHOT_BASELINE}",
+      "thresholdPercentage" : "99.5",
+      "cropOn" : {
+        "idRegex" : "textInput",
+```
+
+`android/takeScreenshot/` に収録された画像です。
+
+| `android-unicode-field-ja.png` | `android-unicode-input-ja.png` |
+| --- | --- |
+| <img src="images/maestro-android-unicode-17-ja/android-unicode-field-ja.png" alt="東京と表示された入力欄" width="320"> | <img src="images/maestro-android-unicode-17-ja/android-unicode-input-ja.png" alt="入力欄に東京が表示された Android アプリの全画面" width="180"> |
+
+`android-unicode-field-ja-baseline-state.txt` の内容は `present` です。
