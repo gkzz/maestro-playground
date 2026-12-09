@@ -48,26 +48,34 @@ Android 17・日本語の `maestro-android-unicode-17-ja.zip` を展開した例
 ```text
 .
 ├── android/
-│   ├── commands.json
+│   ├── commands.json // コマンド実行結果。Job Summary はアサーション結果と設定しきい値を参照。
 │   ├── logs/
-│   │   ├── device-logcat.txt
-│   │   └── maestro.log
-│   ├── manifest.json
-│   └── takeScreenshot/
+│   │   ├── device-logcat.txt // 端末ログ。
+│   │   └── maestro.log // manifest.json に記載される実行ログ。
+│   ├── manifest.json // Maestro の出力ファイル一覧。
+│   └── takeScreenshot/ // フローの撮影画像。
 │       ├── android-unicode-field-ja.png
 │       └── android-unicode-input-ja.png
-├── android-unicode-field-ja-baseline-state.txt
-└── maestro.log
+├── android-unicode-field-ja-baseline-state.txt // 基準画像の有無（present / absent）。
+└── maestro.log // Android CI がデバイスサーバー切断による再実行の判定に使うログ。
 ```
 
-- `commands.json` は Maestro のコマンド実行結果。Job Summary はここからアサーションの結果と設定しきい値を読み取る。
-- `takeScreenshot/` はフロー内で撮影した画像の保存先。Maestro が差分画像（`*_diff.png`）を生成した場合は ZIP にも収録する。基準画像はアップロード時に除外する。
-- `*-baseline-state.txt` の `present` は基準画像あり、`absent` は基準画像なしを示す。`absent` の場合、Job Summary は `commands.json` で比較のスキップも確認してから未比較と表示する。状態ファイルがない場合、複数ある場合、値が不正な場合は結果を取得できない旨を表示する。
-- `android/manifest.json` は Maestro が出力したファイルの一覧。`android/logs/maestro.log` はその一覧に記録される実行ログで、`android/logs/device-logcat.txt` は端末ログ。
-- ZIP 直下の `maestro.log` は、Android CI が `deviceInfo` 取得中のデバイスサーバー切断を検出し、再実行を判断する際に参照するログ。
+**注釈**
 
-サマリーに表示するしきい値は、比較を合格とするための設定値です。実測一致率と、`assertScreenshot` が比較に使った実画像の取得は [Issue #79](https://github.com/gkzz/maestro-playground/issues/79) で扱います。
-
-Android の CI は、今回の Maestro ログに `deviceInfo` 取得中のデバイスサーバー切断が記録されていた場合、同じフローを1回だけ再実行します。実行前に既存のログを `maestro-previous-run.log` に退避し、再実行時は初回のログを `maestro-first-attempt.log` として artifact に残します。
-
-初回失敗時の UI 階層に Pixel Launcher または System UI の応答停止ダイアログが記録されていた場合は、ダイアログが消えたことを UI 階層で確認してから、同じフローを1回だけ再実行します。初回のログ、スクリーンショット、UI 階層は `first-attempt-maestro-android-*` artifact に保存します。ダイアログが残る場合や、通常の要素未検出や画像の不一致が起きた場合は、初回の結果を返します。
+- `commands.json` の比較しきい値
+  - `commands.json` から読み取るしきい値は、比較を合格とするための設定値です。
+    - 実測一致率と、`assertScreenshot` が比較に使った実画像の取得は [Issue #79](https://github.com/gkzz/maestro-playground/issues/79) で扱います。
+- `takeScreenshot/` に入る画像
+  - 「東京」を保存してアプリを再起動し、`Input/Keyboard` を開き直して入力欄に「東京」が表示されることを確認した直後に撮影します。[Android の Unicode フロー](../.maestro/unicode/android.yml#L19-L30)
+  - `android-unicode-field-ja.png` は `cropOn` で切り出した `textInput` の入力欄です。
+  - `android-unicode-input-ja.png` は画面全体です。
+  - Maestro が差分画像（`*_diff.png`）を生成した場合は、ここに収録します。基準画像はアップロード時に除外します。
+- `android-unicode-field-ja-baseline-state.txt` と Job Summary の表示
+  - Job Summary は、状態ファイルが `absent` で、`commands.json` で比較のスキップを確認できた場合に「未比較」と表示します。
+  - 状態ファイルが欠落・重複している場合や値が不正な場合は、結果を取得できない旨を表示します。
+- ZIP 直下の `maestro.log` と Android CI の再実行
+  - 今回の Maestro ログに `deviceInfo` 取得中のデバイスサーバー切断が記録されていた場合、同じフローを1回だけ再実行します。
+  - 実行前に既存のログを `maestro-previous-run.log` に退避し、再実行時は初回のログを `maestro-first-attempt.log` として artifact に残します。
+- Android CI の応答停止時の再実行
+  - 初回失敗時の UI 階層に Pixel Launcher または System UI の応答停止ダイアログが記録されていた場合は、ダイアログが消えたことを UI 階層で確認してから、同じフローを1回だけ再実行します。
+  - 初回のログ、スクリーンショット、UI 階層は `first-attempt-maestro-android-*` artifact に保存します。ダイアログが残る場合や、通常の要素未検出や画像の不一致が起きた場合は、初回の結果を返します。
