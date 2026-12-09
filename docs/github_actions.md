@@ -44,32 +44,4 @@ GitHub にログインし、閲覧権限のある E2E 実行を開きます。Jo
 
 ### ZIP の収録内容
 
-Android 17・日本語の `maestro-android-unicode-17-ja.zip` を展開した例です。
-収録内容は OS、ロケール、テストの実行結果によって異なります。途中で失敗した実行の ZIP には、生成済みのファイルだけが入ります。
-
-```text
-.
-├── android/
-│   ├── commands.json
-│   ├── logs/
-│   │   ├── device-logcat.txt
-│   │   └── maestro.log
-│   ├── manifest.json
-│   └── takeScreenshot/
-│       ├── android-unicode-field-ja.png
-│       └── android-unicode-input-ja.png
-├── android-unicode-field-ja-baseline-state.txt
-└── maestro.log
-```
-
-- `commands.json` は Maestro のコマンド実行結果。Job Summary はここからアサーションの結果と設定しきい値を読み取る。
-- `takeScreenshot/` はフロー内で撮影した画像の保存先。Maestro が差分画像（`*_diff.png`）を生成した場合は ZIP にも収録する。基準画像はアップロード時に除外する。
-- `*-baseline-state.txt` の `present` は基準画像あり、`absent` は基準画像なしを示す。`absent` の場合、Job Summary は `commands.json` で比較のスキップも確認してから未比較と表示する。状態ファイルがない場合、複数ある場合、値が不正な場合は結果を取得できない旨を表示する。
-- `android/manifest.json` は Maestro が出力したファイルの一覧。`android/logs/maestro.log` はその一覧に記録される実行ログで、`android/logs/device-logcat.txt` は端末ログ。
-- ZIP 直下の `maestro.log` は、Android CI が `deviceInfo` 取得中のデバイスサーバー切断を検出し、再実行を判断する際に参照するログ。
-
-サマリーに表示するしきい値は、比較を合格とするための設定値です。実測一致率と、`assertScreenshot` が比較に使った実画像の取得は [Issue #79](https://github.com/gkzz/maestro-playground/issues/79) で扱います。
-
-Android の CI は、今回の Maestro ログに `deviceInfo` 取得中のデバイスサーバー切断が記録されていた場合、同じフローを1回だけ再実行します。実行前に既存のログを `maestro-previous-run.log` に退避し、再実行時は初回のログを `maestro-first-attempt.log` として artifact に残します。
-
-初回失敗時の UI 階層に Pixel Launcher または System UI の応答停止ダイアログが記録されていた場合は、ダイアログが消えたことを UI 階層で確認してから、同じフローを1回だけ再実行します。初回のログ、スクリーンショット、UI 階層は `first-attempt-maestro-android-*` artifact に保存します。ダイアログが残る場合や、通常の要素未検出や画像の不一致が起きた場合は、初回の結果を返します。
+ZIP の構成や実ファイルの例は [Maestro artifact ZIP の収録内容](./maestro-artifacts/README.md) を参照してください。
