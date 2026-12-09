@@ -217,14 +217,15 @@ This tests direct Unicode input, not Japanese keyboard composition or conversion
 
 | Trigger | Unicode coverage | Baseline |
 | --- | --- | --- |
-| Pull request | Android 17 and iOS 27.0, in Japanese and English (4 jobs) | Required |
-| Weekly, Monday at 05:23 JST | Android 16/17 and iOS 26.2/27.0, in Japanese and English (8 jobs) | Required |
+| Pull request | Android 17, in Japanese and English (2 jobs) | Required |
+| Weekly, Monday at 05:23 JST | Android 17 and iOS 27.0, in Japanese and English (4 jobs) | Required |
 | Manual | Selected OS and locale on each selected platform | Optional |
 
 For a manual run, open **E2E → Run workflow**, select the branch and platform
 (`all`, `android` or `ios`), and use `android_configuration` and
 `ios_configuration` to choose a version and locale. The defaults are Android 17
-and iOS 27.0 in Japanese. Each selected platform runs Settings, Wikipedia and Unicode.
+and iOS 27.0 in Japanese. Android 16 and iOS 26.2 are available for manual runs.
+Each selected platform runs Settings, Wikipedia and Unicode.
 
 | Android version | Emulator API | System image |
 | --- | --- | --- |

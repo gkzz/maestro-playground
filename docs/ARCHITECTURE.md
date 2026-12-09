@@ -129,9 +129,8 @@ flowchart TB
   pr --> lint
   pr --> test
   pr -->|Android 17 / ja・en| androidUnicode
-  pr -->|iOS 27 / ja・en| iosUnicode
-  schedule -->|Android 16・17 / ja・en| androidUnicode
-  schedule -->|iOS 26・27 / ja・en| iosUnicode
+  schedule -->|Android 17 / ja・en| androidUnicode
+  schedule -->|iOS 27 / ja・en| iosUnicode
   dispatch -->|all / android| e2e
   dispatch -->|all / ios| iosE2E
 ```
@@ -140,7 +139,7 @@ flowchart TB
 
 `Test` は対象ファイルを変更した PR、`main` への push、手動実行で起動します。
 
-PR の `E2E` は Android 17 と iOS 27 で、`ja` と `en` の `unicode` フローを実行します。週次実行では Android 16 / 17 と iOS 26 / 27 を対象に、各 OS バージョンで両ロケールの `unicode` フローを実行します。
+PR の `E2E` は Android 17 で、週次実行は Android 17 と iOS 27 で、`ja` と `en` の `unicode` フローを実行します。
 
 手動実行では `platform` で `all` / `android` / `ios` を選び、`android_configuration` と `ios_configuration` で各プラットフォームの OS バージョンとロケールを指定します。選択したプラットフォームで `settings`、`wikipedia`、`unicode` の3フローを実行します。
 
