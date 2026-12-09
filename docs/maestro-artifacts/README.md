@@ -19,7 +19,7 @@ Android 17・日本語の実行で生成された `maestro-android-unicode-17-ja
 
 ## 比較結果としきい値
 
-Job Summary は `android/commands.json` から比較結果と合格しきい値を読み取ります。この例では、比較結果は `COMPLETED` です。しきい値と切り出し対象は次のように記録されます。
+Job Summary は `android/commands.json` から比較結果と合格しきい値を読み取ります。この例では、`metadata.status` は `COMPLETED` で、Job Summary には `PASS` と表示されます。しきい値と切り出し対象は次のように記録されます。
 
 ```text
     "assertScreenshotCommand" : {
