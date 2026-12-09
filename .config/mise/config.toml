@@ -11,7 +11,7 @@ min_version = "2026.11.9"
 [tools]
 # バージョンは完全固定し、更新は Renovate で管理するため、
 # ツール個別の minimum_release_age は指定しない。
-maestro = "cli-2.12.1"
+maestro = "cli-2.13.0"
 
 [tasks."maestro:version"]
 description = "Print the mise-managed Maestro CLI version."

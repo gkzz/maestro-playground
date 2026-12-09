@@ -34,35 +34,13 @@ CI では、既存の Emulator / Simulator のセットアップで `E2E_LOCALE`
 
 ## 画像比較サマリー
 
-現在、`Screenshot report` workflow の呼び出しはコメントアウトしています。再利用 workflow の `@main` 参照は `actions.lock` の固定対象外のため、サマリーの生成と画像公開を停止しています。[#41](https://github.com/gkzz/maestro-playground/issues/41) で保存方式と関連 workflow を再検討します。Maestro による画像比較と artifact の保存は継続します。以下は停止前の構成です。
+E2E は、mise の設定とロックファイルで固定した公式 Maestro CLI 2.13.0 を使います。PR・週次・手動実行では、テストジョブが終わると同じリビジョンの `Screenshot report` workflow が Job Summary を生成します。OS・バージョン・ロケールごとに、`assertScreenshot` の結果、設定したしきい値、元の E2E artifact のダウンロードリンクを表示します。
 
-同じリポジトリの PR と手動実行では、E2E のテストジョブが終わると、デフォルトブランチの `Screenshot report` workflow を呼び出します。サマリーは同じ E2E 実行内に生成します。
+基準画像がなく、Maestro が比較をスキップした場合は未比較と表示します。`commands.json` や実行結果を取得できない場合はサマリーに理由を表示し、レポートジョブを失敗させます。画像比較の失敗は元の E2E ジョブでも確認できます。
 
-```mermaid
-flowchart LR
-    E2E["E2E ジョブ<br/>Maestro の判定・キャプチャ"] --> Artifact["Maestro artifact"]
-    Artifact --> Report["Screenshot report<br/>デフォルトブランチのコードで生成"]
-    Baseline["デフォルトブランチの基準画像"] --> Report
-    Report --> Summary["同じ E2E 実行のサマリー"]
-    Report --> Branch["サマリー用画像の保存先<br/>screenshot-reports ブランチ"]
-    Branch --> Summary
-    Branch --> Expire["Expire screenshot reports<br/>期限切れ・PR クローズ時に削除"]
-```
+GitHub にログインし、閲覧権限のある E2E 実行を開きます。Job Summary で対象の OS・バージョン・ロケールのリンクを選ぶと、Maestro artifact を ZIP で取得できます。保持期間は1日です。ZIP には Maestro が生成した差分画像（`*_diff.png`）と、フロー内で別途撮影した `takeScreenshot` のキャプチャが含まれます。アップロード時に基準画像は除外します。
 
-サマリーでは、OS・ロケールごとに次を確認できます。
-
-- Maestro の `assertScreenshot` の判定結果
-- 基準画像（Baseline）と今回の入力欄（Current）
-- artifact にある場合は、Maestro の差分画像（Diff）
-- 折りたたんで表示する画面全体のキャプチャ
-
-基準画像がない場合は「未比較」、キャプチャがない場合は取得できなかった旨を表示します。スクリーンショットの合否は Maestro が判定し、Python による独自のピクセル比較は行いません。E2E の成否は元の Maestro ジョブで確認してください。
-
-サマリーに表示する画像は、専用の `screenshot-reports` ブランチに保存します。サマリーは、このブランチの URL を参照します。実行から1日経過した画像は、定期実行の `Expire screenshot reports` workflow がブランチから削除します。PR がクローズされた場合は、その PR の E2E 実行で作られた画像を早めに削除します。
-
-Maestro の artifact と比較レポートの artifact も `retention-days: 1` に設定しています。定期実行が遅れることがあるため、画像が消える時刻は実行からちょうど24時間後とは限りません。期限切れの画像を除き、ブランチの履歴を作り直します。ただし、GitHub の内部キャッシュや到達不能な Git オブジェクトが物理的に削除される時刻は制御できません。
-
-画像の公開と削除を行う専用ジョブには、`contents: write` を付与します。PR の E2E ジョブには書き込み権限を付与しません。公開ジョブはデフォルトブランチのコードを実行します。fork からの PR では画像公開ジョブを実行せず、通常の Maestro artifact を使用します。
+サマリーに表示するしきい値は、比較を合格とするための設定値です。実測一致率と、`assertScreenshot` が比較に使った実画像の取得は [Issue #41](https://github.com/gkzz/maestro-playground/issues/41) の残件です。
 
 Android の CI は、今回の Maestro ログに `deviceInfo` 取得中のデバイスサーバー切断が記録されていた場合、同じフローを1回だけ再実行します。実行前に既存のログを `maestro-previous-run.log` に退避し、再実行時は初回のログを `maestro-first-attempt.log` として artifact に残します。
 

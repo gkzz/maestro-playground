@@ -149,7 +149,9 @@ jobs:
         if: always()
         with:
           name: maestro-android-${{ matrix.flow }}${{ github.event_name != 'workflow_dispatch' && format('-{0}-{1}', matrix.os_version, matrix.locale) || '' }}
-          path: artifacts/maestro/android/${{ matrix.flow }}
+          path: |
+            artifacts/maestro/android/${{ matrix.flow }}
+            !artifacts/maestro/android/${{ matrix.flow }}/**/*-baseline.png
           retention-days: 1
 
       - name: Upload first-attempt Maestro artifacts
@@ -157,7 +159,9 @@ jobs:
         if: always()
         with:
           name: first-attempt-maestro-android-${{ matrix.flow }}${{ github.event_name != 'workflow_dispatch' && format('-{0}-{1}', matrix.os_version, matrix.locale) || '' }}
-          path: artifacts/maestro/android/${{ matrix.flow }}-first-attempt.*/
+          path: |
+            artifacts/maestro/android/${{ matrix.flow }}-first-attempt.*
+            !artifacts/maestro/android/${{ matrix.flow }}-first-attempt.*/**/*-baseline.png
           if-no-files-found: ignore
           retention-days: 1
 
@@ -225,20 +229,20 @@ jobs:
         if: always()
         with:
           name: maestro-ios-${{ matrix.flow }}${{ github.event_name != 'workflow_dispatch' && format('-{0}-{1}', matrix.os_version, matrix.locale) || '' }}
-          path: artifacts/maestro/ios/${{ matrix.flow }}
+          path: |
+            artifacts/maestro/ios/${{ matrix.flow }}
+            !artifacts/maestro/ios/${{ matrix.flow }}/**/*-baseline.png
           retention-days: 1
 
-  # Disabled: reusable workflow calls are not pinned by actions.lock.
-  # Revisit report publishing in https://github.com/gkzz/maestro-playground/issues/41.
-  # screenshot-report:
-  #   name: Screenshot report
-  #   needs: [test-android, test-ios]
-  #   if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) }}
-  #   permissions:
-  #     actions: read
-  #     contents: write
-  #   uses: gkzz/maestro-playground/.github/workflows/screenshot-report.yml@main
-  #   with:
-  #     run_id: ${{ github.run_id }}
-  #     locale: ${{ endsWith(inputs.ios_configuration || 'iOS 27 & ja', ' & ja') && 'ja' || 'en' }}
-  #     platform: ${{ github.event_name == 'pull_request' && 'all' || inputs.platform }}
+  screenshot-report:
+    name: Screenshot report
+    needs: [test-android, test-ios]
+    if: ${{ !cancelled() }}
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/screenshot-report.yml
+    with:
+      platform: ${{ inputs.platform || 'all' }}
+      android_configuration: ${{ inputs.android_configuration || '' }}
+      ios_configuration: ${{ inputs.ios_configuration || '' }}

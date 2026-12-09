@@ -3,41 +3,41 @@
 lockfile_version = 1
 
 [[tools.maestro]]
-version = "cli-2.12.1"
+version = "cli-2.13.0"
 backend = "github:mobile-dev-inc/maestro"
-specifiers = ["cli-2.12.1"]
+specifiers = ["cli-2.13.0"]
 
 [tools.maestro."platforms.linux-arm64"]
-checksum = "sha256:54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7"
-url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1/maestro.zip"
-url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/700989346"
+checksum = "sha256:ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff"
+url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip"
+url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/799816048"
 
 [tools.maestro."platforms.linux-arm64-musl"]
-checksum = "sha256:54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7"
-url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1/maestro.zip"
-url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/700989346"
+checksum = "sha256:ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff"
+url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip"
+url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/799816048"
 
 [tools.maestro."platforms.linux-x64"]
-checksum = "sha256:54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7"
-url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1/maestro.zip"
-url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/700989346"
+checksum = "sha256:ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff"
+url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip"
+url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/799816048"
 
 [tools.maestro."platforms.linux-x64-musl"]
-checksum = "sha256:54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7"
-url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1/maestro.zip"
-url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/700989346"
+checksum = "sha256:ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff"
+url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip"
+url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/799816048"
 
 [tools.maestro."platforms.macos-arm64"]
-checksum = "sha256:54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7"
-url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1/maestro.zip"
-url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/700989346"
+checksum = "sha256:ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff"
+url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip"
+url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/799816048"
 
 [tools.maestro."platforms.macos-x64"]
-checksum = "sha256:54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7"
-url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1/maestro.zip"
-url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/700989346"
+checksum = "sha256:ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff"
+url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip"
+url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/799816048"
 
 [tools.maestro."platforms.windows-x64"]
-checksum = "sha256:54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7"
-url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1/maestro.zip"
-url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/700989346"
+checksum = "sha256:ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff"
+url = "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.13.0/maestro.zip"
+url_api = "https://api.github.com/repos/mobile-dev-inc/Maestro/releases/assets/799816048"

@@ -3,22 +3,17 @@ name: Screenshot report
 on:
   workflow_call:
     inputs:
-      run_id:
-        type: string
-        required: true
       platform:
         type: string
         required: true
-      locale:
+      android_configuration:
         type: string
-        required: true
+      ios_configuration:
+        type: string
+
 permissions:
   actions: read
-  contents: write
-
-concurrency:
-  group: screenshot-reports
-  cancel-in-progress: false
+  contents: read
 
 jobs:
   report:
@@ -27,49 +22,60 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      - name: Download Flutter captures
-        continue-on-error: true
+      - name: Collect Unicode artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN_ID: ${{ inputs.run_id }}
-          E2E_LOCALE: ${{ inputs.locale }}
+          PLATFORM: ${{ inputs.platform }}
+          ANDROID_CONFIGURATION: ${{ inputs.android_configuration }}
+          IOS_CONFIGURATION: ${{ inputs.ios_configuration }}
         run: |
-          artifacts=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/artifacts" \
-            --jq '.artifacts[] | select(.expired == false) | .name')
-          download_failed=0
-          while IFS= read -r artifact; do
-            case "$artifact" in
-              maestro-android-unicode|maestro-ios-unicode|maestro-android-unicode-[0-9][0-9]-"$E2E_LOCALE"|maestro-ios-unicode-[0-9][0-9]-"$E2E_LOCALE")
-                gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" \
-                  --name "$artifact" --dir "$RUNNER_TEMP/captures/$artifact" || download_failed=1
-                ;;
-            esac
-          done <<< "$artifacts"
-          exit "$download_failed"
+          downloads="$RUNNER_TEMP/captures"
+          mkdir -p "$downloads"
+          artifacts="$RUNNER_TEMP/artifacts.tsv"
+          if ! gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired == false) | [.name, .id] | @tsv' > "$artifacts"; then
+            echo "::warning::Could not list E2E artifacts"
+          fi
 
-      - name: Set capture locale
-        env:
-          E2E_LOCALE: ${{ inputs.locale }}
-        run: echo "E2E_LOCALE=$E2E_LOCALE" >> "$GITHUB_ENV"
+          collect() {
+            local platform="$1" version="$2" locale="$3"
+            local name="maestro-$1-unicode" artifact_id
+            if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+              name="$name-$version-$locale"
+            fi
+            artifact_id=$(awk -F '\t' -v name="$name" '$1 == name {print $2}' "$artifacts")
+            if [[ "$artifact_id" =~ ^[0-9]+$ ]] &&
+               ! gh run download "$GITHUB_RUN_ID" --name "$name" --dir "$downloads/$name"; then
+              echo "::warning::Could not download $name"
+              artifact_id=""
+            fi
+            printf '%s\t%s\t%s\t%s\t%s\n' "$platform" "$version" "$locale" "$name" "$artifact_id" >> "$downloads/expected.tsv"
+          }
 
-      - name: Publish images and job summary
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN_ID: ${{ inputs.run_id }}
-          E2E_PLATFORM: ${{ inputs.platform }}
-        run: |
-          python3 -m e2e.screenshot_report.cli \
-            --downloads "$RUNNER_TEMP/captures" \
-            --output artifacts/screenshot-report \
-            --platform "$E2E_PLATFORM" --locale "$E2E_LOCALE" --source-run "$SOURCE_RUN_ID" --publish
+          for platform in android ios; do
+            [[ "$PLATFORM" == all || "$PLATFORM" == "$platform" ]] || continue
+            if [[ "$platform" == android ]]; then
+              configuration="$ANDROID_CONFIGURATION"
+              versions=(17)
+              [[ "$GITHUB_EVENT_NAME" != schedule ]] || versions=(16 17)
+            else
+              configuration="$IOS_CONFIGURATION"
+              versions=(27)
+              [[ "$GITHUB_EVENT_NAME" != schedule ]] || versions=(26 27)
+            fi
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+              read -r _ version _ locale <<< "$configuration"
+              collect "$platform" "$version" "$locale"
+            else
+              for version in "${versions[@]}"; do
+                for locale in ja en; do
+                  collect "$platform" "$version" "$locale"
+                done
+              done
+            fi
+          done
 
-      - name: Upload comparison report
-        if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: screenshot-comparison-${{ env.E2E_LOCALE }}
-          path: artifacts/screenshot-report
-          retention-days: 1
+      - name: Write Job Summary
+        run: python3 -m e2e.screenshot_report.cli --downloads "$RUNNER_TEMP/captures"
