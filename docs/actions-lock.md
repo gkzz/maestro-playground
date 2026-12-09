@@ -1,7 +1,7 @@
 # GitHub Actions dependency updates
 
 GitHub Actions dependencies are recorded in `.github/workflows/actions.lock`.
-This repository applies the shared `github>gkzz/renovate-config:actions-lock`
+This repository applies the shared `github>gkzz/renovate-config:actions-lock.json5`
 preset. Confirm that the first Renovate action update also updates the lockfile
 before merging it.
 Review both the workflow changes and the resolved commits before merging.

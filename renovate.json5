@@ -4,7 +4,7 @@
   // 共通の Renovate 運用ポリシーは gkzz/renovate-config の default preset に集約する。
   extends: [
     "github>gkzz/renovate-config",
-    "github>gkzz/renovate-config:actions-lock",
+    "github>gkzz/renovate-config:actions-lock.json5",
   ],
 
   customManagers: [
