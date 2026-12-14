@@ -124,7 +124,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           repository: gkzz/droidctl
-          ref: eab8776a366f88f4f82ec345d76537df1685d8cc
+          ref: 17231d96514079ea51bbb734d8557ca277283efc
           path: .droidctl
           persist-credentials: false
 
