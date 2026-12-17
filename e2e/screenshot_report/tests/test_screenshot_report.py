@@ -68,6 +68,17 @@ class ScreenshotReportTest(unittest.TestCase):
                 result = 'FAIL' if status == 'FAILED' else 'PASS'
                 self.assertIn(f'| unicode-field | {result} | {expected} | 99.5% |', markdown)
 
+    def test_failed_assertion_keeps_result_when_error_is_malformed(self):
+        for payload in (None, 'unexpected error', {}):
+            with self.subTest(payload=payload):
+                self.commands.write_text(json.dumps([{
+                    'command': self.assertion,
+                    'metadata': {'status': 'FAILED', 'error': payload},
+                }]))
+                markdown, error = self.render()
+                self.assertIsNone(error)
+                self.assertIn('| unicode-field | FAIL | N/A | 99.5% |', markdown)
+
     def test_missing_baseline_with_skipped_assertion(self):
         self.state.write_text('absent\n')
         self.write_commands((self.wrapper, 'SKIPPED'))

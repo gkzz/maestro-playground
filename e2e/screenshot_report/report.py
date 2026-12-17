@@ -11,6 +11,8 @@ def measured_match(metadata):
     message = error.get('message')
     if not isinstance(message, str):
         return 'N/A'
+    # On Maestro upgrades, recheck the message in Orchestra.kt's
+    # ScreenshotMatch.Result.Mismatch branch.
     match = re.search(
         r'threshold not met, current: ([0-9]{1,3}(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)%$',
         message,
