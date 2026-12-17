@@ -42,9 +42,30 @@ Job Summary は `android/commands.json` から比較結果と合格しきい値�
 
 Maestro が差分画像（`*_diff.png`）を生成した場合は、`takeScreenshot/` に入ります。基準画像はアップロード時に除外します。
 
+## 実測一致率と比較に使った画像
+
+[調査 #79](https://github.com/gkzz/maestro-playground/issues/79) では、[Android 17・英語の成功例](https://github.com/gkzz/maestro-playground/actions/runs/49925160908) の `maestro-android-unicode-17-en` を確認しました。ZIP 直下の `maestro.log` に記録された Maestro CLI は 2.13.0 です。
+
+| 条件 | 分かったこと | 根拠 |
+| --- | --- | --- |
+| 比較成功 | `android/commands.json` に `metadata.status = COMPLETED` と `thresholdPercentage = "99.5"` があり、実測一致率はありません。ZIP 内の両方の `maestro.log` にも実測値はありません。 | CI の artifact |
+| 同じサイズでしきい値未満 | 例外メッセージに `current: …%` が入り、差分画像を生成します。 | CLI の実装 |
+| 画像サイズが異なる | サイズの不一致を報告します。実測一致率はありません。 | CLI の実装 |
+| 基準画像なし | Unicode Flow が比較をスキップします。`E2E_REQUIRE_SCREENSHOT_BASELINE=true` なら Flow 終了後にタスクが失敗します。 | [Flow](../../.maestro/unicode/android.yml) と [mise タスク](../../.config/mise/config.toml) |
+
+[ScreenshotMatch.kt](https://github.com/mobile-dev-inc/Maestro/blob/cli-2.13.0/maestro-orchestra/src/main/java/maestro/orchestra/ScreenshotMatch.kt#L24-L70) は同じサイズの画像の一致率を計算します。[Orchestra.kt](https://github.com/mobile-dev-inc/Maestro/blob/cli-2.13.0/maestro-orchestra/src/main/java/maestro/orchestra/Orchestra.kt#L720-L780) は成功すると値を出力せずに戻ります。Maestro は比較用の画像を一時 PNG として保存し、終了時に削除します。実画像をそのまま artifact に保存する処理はありません。
+
+成功例の `android/manifest.json` にある PNG は `TAKE_SCREENSHOT` の2枚だけです。ログでは入力欄の撮影が 23:05:58.081 に完了し、比較が 23:05:58.102 に始まっています。入力欄の PNG と比較時の画像が同一とは限りません。
+
+### CI での追加確認
+
+不一致と基準画像なしの実行結果は未確認です。Android 17・英語の基準画像を複製し、サイズを変えずに加工します。加工した画像のパスを `E2E_SCREENSHOT_BASELINE` に指定します。標準出力・標準エラー、両ログ、`commands.json` のどこに `current:` が残るかを調べます。`manifest.json` の PNG 一覧も確認します。基準画像なしの確認では、環境変数が空でも既定の画像が選ばれるため、CI の作業用コピーから対象の基準画像を外します。
+
+成功時も含めて公式の実測値と比較画像を保存するには、Maestro 側でコマンドのメタデータと artifact への出力を追加する方法があります。Pillow で別撮りの入力欄を比較する場合は、Job Summary に「独自計算」と明記し、Maestro の合否判定とは分けて表示します。
+
 ## 基準画像の状態
 
-この ZIP の `android-unicode-field-ja-baseline-state.txt` は `present`（基準画像あり）です。`absent`（基準画像なし）の場合は、`commands.json` でも比較のスキップを確認できれば Job Summary に「未比較」と表示します。状態ファイルの欠落、重複、不正な値があれば、結果を取得できない旨を表示します。
+冒頭で紹介した日本語版の ZIP では、`android-unicode-field-ja-baseline-state.txt` は `present`（基準画像あり）です。`absent`（基準画像なし）の場合は、`commands.json` でも比較のスキップを確認できれば Job Summary に「未比較」と表示します。状態ファイルの欠落、重複、不正な値があれば、結果を取得できない旨を表示します。
 
 ## Android CI の再実行
 
