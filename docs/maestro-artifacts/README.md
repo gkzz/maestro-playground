@@ -53,13 +53,13 @@ Maestro が差分画像（`*_diff.png`）を生成した場合は、`takeScreens
 | 画像サイズが異なる | サイズの不一致を報告します。実測一致率はありません。 | CLI の実装 |
 | 基準画像なし | Unicode Flow が比較をスキップします。`E2E_REQUIRE_SCREENSHOT_BASELINE=true` なら Flow 終了後にタスクが失敗します。 | [Flow](../../.maestro/unicode/android.yml) と [mise タスク](../../.config/mise/config.toml) |
 
-[ScreenshotMatch.kt](https://github.com/mobile-dev-inc/Maestro/blob/cli-2.13.0/maestro-orchestra/src/main/java/maestro/orchestra/ScreenshotMatch.kt#L24-L70) は同じサイズの画像の一致率を計算します。[Orchestra.kt](https://github.com/mobile-dev-inc/Maestro/blob/cli-2.13.0/maestro-orchestra/src/main/java/maestro/orchestra/Orchestra.kt#L720-L780) は成功すると値を出力せずに戻ります。Maestro は比較用の画像を一時 PNG として保存し、終了時に削除します。実画像をそのまま artifact に保存する処理はありません。
+[ScreenshotMatch.kt](https://github.com/mobile-dev-inc/Maestro/blob/cli-2.13.0/maestro-orchestra/src/main/java/maestro/orchestra/ScreenshotMatch.kt#L24-L70) は同じサイズの画像の一致率を計算します。[Orchestra.kt](https://github.com/mobile-dev-inc/Maestro/blob/cli-2.13.0/maestro-orchestra/src/main/java/maestro/orchestra/Orchestra.kt#L720-L780) は成功すると値を出力せずに戻ります。Maestro は比較用の画像を一時 PNG として保存します。`deleteOnExit()` で、JVM の正常終了時にこのファイルを削除するよう登録します。実画像をそのまま artifact に保存する処理はありません。
 
 成功例の `android/manifest.json` にある PNG は `TAKE_SCREENSHOT` の2枚だけです。ログでは入力欄の撮影が 23:05:58.081 に完了し、比較が 23:05:58.102 に始まっています。入力欄の PNG と比較時の画像が同一とは限りません。
 
 ### CI での追加確認
 
-不一致と基準画像なしの実行結果は未確認です。Android 17・英語の基準画像を複製し、サイズを変えずに加工します。加工した画像のパスを `E2E_SCREENSHOT_BASELINE` に指定します。標準出力・標準エラー、両ログ、`commands.json` のどこに `current:` が残るかを調べます。`manifest.json` の PNG 一覧も確認します。基準画像なしの確認では、環境変数が空でも既定の画像が選ばれるため、CI の作業用コピーから対象の基準画像を外します。
+不一致と基準画像なしの実行結果は未確認です。Android 17・英語の基準画像を複製し、サイズを変えずに画像全体を黒で塗りつぶします。加工した画像のパスを `E2E_SCREENSHOT_BASELINE` に指定します。Unicode Flow を実行し、一致率が合格しきい値の 99.5% を下回ることを確認します。標準出力・標準エラー、両ログ、`commands.json` のどこに `current:` が残るかを調べます。`manifest.json` の PNG 一覧も確認します。基準画像なしの確認では、環境変数が空でも既定の画像が選ばれるため、CI の作業用コピーから対象の基準画像を外します。
 
 成功時も含めて公式の実測値と比較画像を保存するには、Maestro 側でコマンドのメタデータと artifact への出力を追加する方法があります。Pillow で別撮りの入力欄を比較する場合は、Job Summary に「独自計算」と明記し、Maestro の合否判定とは分けて表示します。
 
