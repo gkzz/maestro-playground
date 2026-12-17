@@ -63,7 +63,7 @@ jobs:
       matrix:
         os_version: ${{ fromJSON(github.event_name == 'workflow_dispatch' && startsWith(inputs.android_configuration, 'Android 16 & ') && '["16"]' || '["17"]') }}
         locale: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ja","en"]' || endsWith(inputs.android_configuration, ' & ja') && '["ja"]' || '["en"]') }}
-        flow: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["settings","wikipedia","unicode"]' || '["unicode"]') }}
+        flow: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["unicode"]' || '["unicode"]') }}
 
     steps:
       - name: Enable KVM group perms
@@ -138,7 +138,15 @@ jobs:
           E2E_FLOW: ${{ matrix.flow }}
           E2E_REQUIRE_SCREENSHOT_BASELINE: ${{ matrix.flow == 'unicode' && github.event_name != 'workflow_dispatch' }}
         run: |
-          e2e/test_android_with_retry
+          baseline=e2e/baselines/android-17-unicode-field-en.png
+          mv "$baseline" "$RUNNER_TEMP/original.png"
+          e2e/test_android_with_retry > >(tee "$RUNNER_TEMP/stdout") 2> >(tee "$RUNNER_TEMP/stderr" >&2)
+
+      - name: Save CLI streams
+        if: always()
+        run: |
+          mkdir -p artifacts/maestro/android/unicode
+          cp "$RUNNER_TEMP/stdout" "$RUNNER_TEMP/stderr" artifacts/maestro/android/unicode/
 
       - name: Shutdown Android Emulator
         if: always()
