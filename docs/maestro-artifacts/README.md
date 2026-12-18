@@ -29,7 +29,7 @@ Job Summary は `android/commands.json` から比較結果と合格しきい値�
         "idRegex" : "textInput",
 ```
 
-実測一致率と `assertScreenshot` が比較に使った実画像の取得は、[Issue #79](https://github.com/gkzz/maestro-playground/issues/79) で扱います。
+Job Summary の `Match` 列には、しきい値を下回ったときに Maestro が記録した実測一致率を表示します。成功時や画像サイズの不一致など、実測値を取得できない場合は `N/A` と表示します。`Threshold` 列には合格しきい値を表示します。
 
 ## 撮影画像
 

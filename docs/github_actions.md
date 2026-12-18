@@ -12,7 +12,7 @@ PR の `E2E` では Android 17 で `unicode` を日本語・英語で実行し�
 
 手動実行（`workflow_dispatch`）の既定は Android 17 と iOS 27 の日本語です。`platform` に `all` / `android` / `ios` を指定すると、選択したプラットフォームで `settings` / `wikipedia` / `unicode` の3フローを実行します。`ios_configuration` では iOS 27.0 または iOS 26.2（iPhone 17 Pro）を選べます。どちらも日本語（`ja`）と英語（`en`）に対応します。
 
-Maestro CLI のバージョン、Emulator / Simulator の設定、Settings / Wikipedia のフロー、アプリのダウンロード・インストール処理を変更した場合は、マージ前に同じブランチから `platform: all` で手動実行し、全6フローの成功を確認します。
+Maestro CLI のバージョン、Emulator / Simulator の設定、Settings / Wikipedia のフロー、アプリのダウンロード・インストール処理のいずれかを変更した場合は、全6フローの確認が必要です。マージ前に同じブランチから `platform: all` で手動実行し、すべてのフローが成功することを確認します。
 
 CI の構成については [ARCHITECTURE.md](./ARCHITECTURE.md) の `CI` を参照してください。
 
@@ -36,7 +36,7 @@ CI では、既存の Emulator / Simulator のセットアップで `E2E_LOCALE`
 
 ## 画像比較サマリー
 
-E2E は、mise の設定とロックファイルで固定した公式 Maestro CLI 2.13.0 を使います。PR・週次・手動実行では、テストジョブが終わると同じリビジョンの `Screenshot report` workflow が Job Summary を生成します。OS・バージョン・ロケールごとに、`assertScreenshot` の結果、設定したしきい値、元の E2E artifact のダウンロードリンクを表示します。
+E2E は、mise の設定とロックファイルで固定した公式 Maestro CLI 2.13.0 を使います。PR・週次・手動実行では、テストジョブが終わると同じリビジョンの `Screenshot report` workflow が Job Summary を生成します。OS・バージョン・ロケールごとに、`assertScreenshot` の結果、実測一致率（取得できない場合は `N/A`）、合格しきい値、元の E2E artifact のダウンロードリンクを表示します。
 
 基準画像がなく、Maestro が比較をスキップした場合は未比較と表示します。`commands.json` や実行結果を取得できない場合はサマリーに理由を表示し、レポートジョブを失敗させます。画像比較の失敗は元の E2E ジョブでも確認できます。
 
