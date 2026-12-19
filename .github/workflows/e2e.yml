@@ -18,6 +18,10 @@ on:
           - all
           - android
           - ios
+      list_android_devices:
+        description: Check the Android emulator with droidctl before running Maestro
+        type: boolean
+        default: false
       android_configuration:
         description: Android OS and locale
         required: true
@@ -114,6 +118,26 @@ jobs:
           target: ${{ env.TARGET }}
           emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -accel on -no-metrics -camera-back emulated
+
+      - name: Check out droidctl
+        if: inputs.list_android_devices
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: gkzz/droidctl
+          ref: 17231d96514079ea51bbb734d8557ca277283efc
+          path: .droidctl
+          persist-credentials: false
+
+      - name: Check the Android emulator with droidctl
+        if: inputs.list_android_devices
+        working-directory: .droidctl
+        run: |
+          set -euo pipefail
+          GOTOOLCHAIN=auto go build -o "$RUNNER_TEMP/droidctl" ./cmd/droidctl
+          "$RUNNER_TEMP/droidctl" device list --adb-host 127.0.0.1 --adb-port 5037 --output json |
+            jq -e --arg serial "${ANDROID_EMULATOR_SERIAL:-emulator-5554}" '
+              .schema_version == 1 and .status == "success" and
+              .devices == [{serial: $serial, state: "device"}]'
 
       - name: Write Android local config
         run: |
