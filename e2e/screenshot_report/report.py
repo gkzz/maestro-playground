@@ -1,5 +1,25 @@
 """Format screenshot assertion results produced by Maestro."""
 import json
+import re
+
+
+def measured_match(metadata):
+    # Maestro 2.13.0 reports the percentage only on threshold failures.
+    error = metadata.get('error')
+    if metadata['status'] != 'FAILED' or not isinstance(error, dict):
+        return 'N/A'
+    message = error.get('message')
+    if not isinstance(message, str):
+        return 'N/A'
+    # On Maestro upgrades, recheck the message in Orchestra.kt's
+    # ScreenshotMatch.Result.Mismatch branch.
+    match = re.search(
+        r'threshold not met, current: ([0-9]{1,3}(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)%$',
+        message,
+    )
+    if not match or float(match[1]) > 100:
+        return 'N/A'
+    return f'{match[1]}%'
 
 
 def result(root, platform, locale):
@@ -40,9 +60,9 @@ def result(root, platform, locale):
     if not 0 <= threshold <= 100:
         raise ValueError('Invalid assertion threshold')
     return [
-        '| Assertion | Result | Threshold |',
-        '| --- | --- | --- |',
-        f'| unicode-field | {status} | {threshold:g}% |',
+        '| Assertion | Result | Match | Threshold |',
+        '| --- | --- | --- | --- |',
+        f"| unicode-field | {status} | {measured_match(entry['metadata'])} | {threshold:g}% |",
     ]
 
 

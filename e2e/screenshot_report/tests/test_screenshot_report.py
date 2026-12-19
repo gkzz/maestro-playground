@@ -37,8 +37,47 @@ class ScreenshotReportTest(unittest.TestCase):
                 self.write_commands((self.wrapper, status), (self.assertion, status))
                 markdown, error = self.render()
                 self.assertIsNone(error)
-                self.assertIn(f'| unicode-field | {displayed} | 99.5% |', markdown)
+                self.assertIn(f'| unicode-field | {displayed} | N/A | 99.5% |', markdown)
                 self.assertIn('[maestro-android-unicode-17-ja.zip](https://example.com/artifacts/123)', markdown)
+
+    def test_match_uses_only_the_failed_assertion_message(self):
+        prefix = 'Comparison error: Assert screenshot matches image (threshold: 99.5%) - '
+        mismatch = prefix + 'threshold not met, current: '
+        for status, message, expected in [
+            ('FAILED', mismatch + '0.0%', '0.0%'),
+            ('FAILED', mismatch + '93.21%', '93.21%'),
+            ('FAILED', mismatch + '6.830041253493846E-4%', '6.830041253493846E-4%'),
+            ('FAILED', mismatch + '1.01e+2%', 'N/A'),
+            ('FAILED', mismatch + '1E-%', 'N/A'),
+            ('FAILED', mismatch + '101%', 'N/A'),
+            ('FAILED', mismatch + '90% extra', 'N/A'),
+            ('FAILED', 'Screenshot size mismatch: current: 55%', 'N/A'),
+            ('FAILED', None, 'N/A'),
+            ('COMPLETED', mismatch + '90%', 'N/A'),
+        ]:
+            with self.subTest(status=status, message=message):
+                self.commands.write_text(json.dumps([
+                    {'command': self.wrapper, 'metadata': {
+                        'status': status, 'error': {'message': mismatch + '80%'}}},
+                    {'command': self.assertion, 'metadata': {
+                        'status': status, 'error': {'message': message}}},
+                ]))
+                markdown, error = self.render()
+                self.assertIsNone(error)
+                self.assertIn('| Result | Match | Threshold |', markdown)
+                result = 'FAIL' if status == 'FAILED' else 'PASS'
+                self.assertIn(f'| unicode-field | {result} | {expected} | 99.5% |', markdown)
+
+    def test_failed_assertion_keeps_result_when_error_is_malformed(self):
+        for payload in (None, 'unexpected error', {}):
+            with self.subTest(payload=payload):
+                self.commands.write_text(json.dumps([{
+                    'command': self.assertion,
+                    'metadata': {'status': 'FAILED', 'error': payload},
+                }]))
+                markdown, error = self.render()
+                self.assertIsNone(error)
+                self.assertIn('| unicode-field | FAIL | N/A | 99.5% |', markdown)
 
     def test_missing_baseline_with_skipped_assertion(self):
         self.state.write_text('absent\n')
@@ -78,6 +117,6 @@ class ScreenshotReportTest(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, 'iOS|ios'):
                 main()
         markdown = summary.read_text()
-        self.assertIn('| unicode-field | FAIL | 99.5% |', markdown)
+        self.assertIn('| unicode-field | FAIL | N/A | 99.5% |', markdown)
         self.assertIn('https://github.com/org/repo/actions/runs/456/artifacts/123', markdown)
         self.assertIn('Maestro E2E artifact unavailable', markdown)
