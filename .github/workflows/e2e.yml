@@ -121,6 +121,7 @@ jobs:
 
       - name: Check out the droidctl action
         id: droidctl_checkout
+        timeout-minutes: 2
         if: ${{ github.event_name == 'schedule' || inputs.list_android_devices }}
         continue-on-error: ${{ github.event_name == 'schedule' }}
         uses: actions/checkout@v7.0.1
@@ -132,6 +133,7 @@ jobs:
 
       - name: Check the Android emulator with droidctl
         id: droidctl_check
+        timeout-minutes: 5
         if: ${{ steps.droidctl_checkout.outcome == 'success' }}
         continue-on-error: ${{ github.event_name == 'schedule' }}
         uses: ./.droidctl/.github/actions/check-device
@@ -192,7 +194,9 @@ jobs:
         if: >-
           ${{ !cancelled() && github.event_name == 'schedule' &&
               (steps.droidctl_checkout.outcome == 'failure' || steps.droidctl_check.outcome == 'failure') }}
-        run: exit 1
+        run: |
+          echo "::error::droidctl checkout=${{ steps.droidctl_checkout.outcome }}, check=${{ steps.droidctl_check.outcome }}"
+          exit 1
 
   test-ios:
     name: iOS / ${{ matrix.flow }} / ${{ matrix.os_version }} / ${{ matrix.locale }}
