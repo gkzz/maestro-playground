@@ -23,3 +23,43 @@ jobs:
         run: python3 -m unittest discover -s e2e/screenshot_report/tests -t . -p 'test_screenshot_report.py'
       - name: Test Android retry
         run: python3 -m unittest e2e.test_android_retry
+
+  vee-diff:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'renovate[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Compare dependencies and replay the report
+        id: vee
+        uses: gkzz/vee/.github/actions/vee-diff@main
+        with:
+          mise-lock: 'true'
+          mise-min-version: 'true'
+      - name: Summarize vee trial
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ steps.vee.outcome }}
+          DIFF_STATUS: ${{ steps.vee.outputs.diff-status || 'skipped' }}
+          SHOW_STATUS: ${{ steps.vee.outputs.show-status || 'skipped' }}
+        run: |
+          {
+            echo '### vee trial'
+            echo "- Action: $OUTCOME"
+            echo "- diff: $DIFF_STATUS"
+            echo "- show: $SHOW_STATUS"
+          } >> "$GITHUB_STEP_SUMMARY"
