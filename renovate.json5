@@ -7,15 +7,6 @@
     "github>gkzz/renovate-config:actions-lock.json5",
   ],
 
-  minimumReleaseAge: "1 day",
-  // Maestro の lockfile 更新を検証する間だけ、定期メンテナンスを許可する。
-  lockFileMaintenance: {
-    enabled: true,
-    schedule: ["at any time"],
-    automerge: false,
-    dependencyDashboardApproval: true,
-  },
-
   customManagers: [
     {
       customType: "regex",
