@@ -9,9 +9,8 @@ min_version = "2026.12.6"
 # minimum_release_age = "14d"
 
 [tools]
-# バージョンは完全固定し、更新は Renovate で管理するため、
-# ツール個別の minimum_release_age は指定しない。
-maestro = "cli-2.13.0"
+# lockfile 更新の検証中も、CI は --locked で記録済みのバージョンを使う。
+maestro = "latest"
 
 [tasks."maestro:version"]
 description = "Print the mise-managed Maestro CLI version."
