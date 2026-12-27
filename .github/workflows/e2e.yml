@@ -106,8 +106,15 @@ jobs:
 
       - name: Build Flutter demo app
         if: ${{ matrix.flow == 'unicode' }}
+        shell: bash
         run: |
-          make build-demo-app
+          log="$RUNNER_TEMP/build-demo-app.log"
+          if ! make build-demo-app 2>&1 | tee "$log"; then
+            grep -Eq 'https://repo\.maven\.apache\.org/.*Received status code 429' "$log" || exit 1
+            echo "Maven Central rate limited Gradle. Retrying once in 60 seconds."
+            sleep 60
+            make build-demo-app
+          fi
 
       - name: Setup Android Emulator
         uses: ./.github/actions/setup-android-emulator
