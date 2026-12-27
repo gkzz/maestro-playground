@@ -40,6 +40,6 @@ dependencies:
         repo_id: 192625955
     'gkzz/vee@main':
         ref: 'main'
-        commit: 'sha1-4245767ef122e9b98b7f5b161474969e8fc8d3a7'
+        commit: 'sha1-aa29c0c83cf853787e08a6dd2e7ad81d1d212b08'
         owner_id: 38461277
         repo_id: 1486513884
