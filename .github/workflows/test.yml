@@ -45,24 +45,10 @@ jobs:
           go-version: '1.26.x'
           cache: false
       - name: Compare dependencies and replay the report
-        id: vee
         uses: gkzz/vee/.github/actions/vee-diff@main
         with:
+          job-summary: 'true'
           mise-lock-expanded: 'true'
           mise-lock-dirs: |
             .config/flutter
           mise-min-version: 'true'
-      - name: Summarize vee trial
-        if: ${{ !cancelled() }}
-        env:
-          OUTCOME: ${{ steps.vee.outcome }}
-          DIFF_STATUS: ${{ steps.vee.outputs.diff-status || 'skipped' }}
-          SHOW_STATUS: ${{ steps.vee.outputs.show-status || 'skipped' }}
-        run: |
-          {
-            echo '### vee trial'
-            echo "Configured mise scope includes the fixed pair, root pair and \`.config/flutter\`. See the comparison log for changes and diagnostics."
-            echo "- Action: $OUTCOME"
-            echo "- diff: $DIFF_STATUS"
-            echo "- show: $SHOW_STATUS"
-          } >> "$GITHUB_STEP_SUMMARY"
