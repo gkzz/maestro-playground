@@ -61,7 +61,7 @@ jobs:
         run: |
           {
             echo '### vee trial'
-            echo 'Configured mise scope includes the fixed pair, root pair and `.config/flutter`. See the comparison log for changes and diagnostics.'
+            echo "Configured mise scope includes the fixed pair, root pair and \`.config/flutter\`. See the comparison log for changes and diagnostics."
             echo "- Action: $OUTCOME"
             echo "- diff: $DIFF_STATUS"
             echo "- show: $SHOW_STATUS"
