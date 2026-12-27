@@ -5,6 +5,7 @@
   extends: [
     "github>gkzz/renovate-config",
     "github>gkzz/renovate-config:actions-lock.json5",
+    "github>gkzz/renovate-config:vee-shared.json5",
   ],
 
   customManagers: [
