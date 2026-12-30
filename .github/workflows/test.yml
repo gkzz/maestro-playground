@@ -48,7 +48,4 @@ jobs:
         uses: gkzz/vee/.github/actions/vee-diff@main
         with:
           job-summary: 'true'
-          mise-lock-expanded: 'true'
-          mise-lock-dirs: |
-            .config/flutter
-          mise-min-version: 'true'
+          config-path: .veerc.json
