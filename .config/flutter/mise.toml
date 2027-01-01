@@ -1,4 +1,4 @@
-min_version = "2026.12.7"
+min_version = "2026.12.11"
 
 # Keep Flutter optional: the default config installs only Maestro.
 [tools]
